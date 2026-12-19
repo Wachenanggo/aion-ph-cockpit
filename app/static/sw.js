@@ -3,7 +3,7 @@
  * /api/* is never cached or intercepted: vehicle data and anything tied to a
  * signed-in session always comes from the network.
  */
-const VERSION = "aion-ph-v1.0.0";
+const VERSION = "aion-ph-v1.0.1";
 const SHELL = [
   "/",
   "/offline.html",

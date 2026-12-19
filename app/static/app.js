@@ -262,6 +262,14 @@
     finally { $("btn-reconnect").disabled = false; }
   });
 
+  // GAC numbers tyres 1–4; which corner each number is has not been verified, so no corner names.
+  function tyreText(t) {
+    if (t.pressure_kpa === null && t.temperature_c === null) return na();
+    const parts = [];
+    if (t.pressure_kpa !== null) parts.push(esc((t.pressure_kpa * 0.145038).toFixed(1) + " psi (" + Math.round(t.pressure_kpa) + " kPa)"));
+    if (t.temperature_c !== null) parts.push(esc(Math.round(t.temperature_c) + " °C"));
+    return parts.join(" · ");
+  }
   const CHARGE_TEXT = { charging: "Charging", plugged_in_not_charging: "Plugged in, not charging", not_plugged_in: "Not plugged in", not_charging: "Not charging" };
   function renderStatus(st) {
     const b = st.battery, c = st.charging, body = st.body, cl = st.climate;
@@ -283,7 +291,8 @@
       ["Charge power", fmt(c.power_kw, "kW", 1)], ["Current", fmt(c.current_a, "A", 1)],
       ["Voltage", fmt(c.voltage_v, "V")], ["Time to full", c.estimated_minutes_remaining ? fmt(c.estimated_minutes_remaining, "min") : na()],
       ["Charge window", c.window_start ? esc(c.window_start + (c.window_stop ? "–" + c.window_stop : "")) : na("Not set / unavailable")],
-      ["12 V battery", fmt(b.aux_voltage_v, "V", 1)], ["Odometer", fmt(b.odometer_km, "km")],
+      ["12 V battery", fmt(b.aux_voltage_v, "V", 1)], ["High-voltage battery temp", fmt(b.battery_temp_c, "°C", 1)],
+      ["Battery health (SOH)", na("Not reported by GAC")], ["Odometer", fmt(b.odometer_km, "km")],
       ["Consumption", fmt(b.trip_consumption_kwh_100km, "kWh/100 km", 1)],
     ]);
     if (cl.target_temp_c !== null && !state.tempTouched) state.temp = cl.target_temp_c;
@@ -309,7 +318,7 @@
       rows.push(["Coordinates", esc(loc.latitude.toFixed(5) + ", " + loc.longitude.toFixed(5))]);
       rows.push(["Open in", `<a href="https://maps.google.com/?q=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer">Google Maps</a> · <a href="https://maps.apple.com/?q=${encodeURIComponent(q)}" target="_blank" rel="noopener noreferrer">Apple Maps</a>`]);
     } else rows.push(["Location", na()]);
-    if (st.tyres.items.length) st.tyres.items.forEach((t) => rows.push(["Tyre " + esc(t.position), fmt(t.pressure_kpa, "kPa")]));
+    if (st.tyres.items.length) st.tyres.items.forEach((t) => rows.push(["Tyre " + esc(t.position), tyreText(t)]));
     else rows.push(["Tyre pressure", na(st.tyres.supported === "unsupported" ? "Not supported" : "Unavailable")]);
     kv($("kv-location"), rows);
   }

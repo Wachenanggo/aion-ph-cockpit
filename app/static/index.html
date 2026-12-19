@@ -193,6 +193,16 @@
         <p class="hint">Status reads are limited to one every 30 seconds to respect GAC's servers. Remote actions appear only when your car's capability list allows them.</p>
       </article>
     </div>
+    <section class="card terminal-card" aria-labelledby="terminal-title">
+      <div class="terminal-head"><div><h2 id="terminal-title">API Terminal</h2><p class="hint">Read-only GAC telemetry and capability inspection. No vehicle controls.</p></div><span class="terminal-mode">READ ONLY</span></div>
+      <div id="terminal-output" class="terminal-output" role="log" aria-live="polite" aria-label="Terminal output"><div class="terminal-line terminal-muted">AION PH Cockpit diagnostic console. Type <b>help</b> to list commands.</div></div>
+      <form id="terminal-form" class="terminal-form" autocomplete="off">
+        <label class="terminal-prompt" for="terminal-input">$</label>
+        <input id="terminal-input" type="text" inputmode="text" autocapitalize="off" spellcheck="false" placeholder="help" aria-label="Terminal command">
+        <button type="submit" class="terminal-run">Run</button>
+      </form>
+      <div class="terminal-actions"><button id="terminal-clear" class="ghost" type="button">Clear output</button><button id="terminal-export" class="ghost" type="button">Export report</button></div>
+    </section>
     <div id="cmd-status" class="cmd-status hidden" role="status" aria-live="polite"></div>
   </section>
 </main>

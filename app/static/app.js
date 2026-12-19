@@ -323,6 +323,111 @@
     kv($("kv-location"), rows);
   }
 
+  // ---------- read-only API terminal ----------
+  const terminalHistory = [];
+  const terminalCache = {};
+  const SECRET_KEY = /(vin|phone|mobile|token|cookie|secret|password|authorization|latitude|longitude|gps|coordinate|address)/i;
+  function terminalRedact(value, key = "") {
+    if (SECRET_KEY.test(key)) return "[REDACTED]";
+    if (Array.isArray(value)) return value.map((v) => terminalRedact(v));
+    if (value && typeof value === "object") {
+      return Object.fromEntries(Object.entries(value).map(([k, v]) => [k, terminalRedact(v, k)]));
+    }
+    return value;
+  }
+  function terminalPrint(text, kind = "") {
+    const out = $("terminal-output");
+    const line = document.createElement("div");
+    line.className = "terminal-line" + (kind ? " " + kind : "");
+    line.textContent = text;
+    out.appendChild(line);
+    out.scrollTop = out.scrollHeight;
+  }
+  const TERMINAL_HELP = [
+    "Available commands (all read-only):",
+    "  help                 Show this command list",
+    "  status               Read vehicle status (cached when available)",
+    "  status --raw         Read status and print sanitized JSON",
+    "  capabilities         Read vehicle capability list",
+    "  charging             Show charging-related status fields",
+    "  battery              Show battery-related status fields",
+    "  climate              Show climate / cabin-air status fields",
+    "  tyres                Show tyre pressure and temperature fields",
+    "  diagnostics          Read cockpit connection diagnostics",
+    "  export               Download the sanitized probe report",
+    "  clear                Clear terminal output",
+    "",
+    "Safety: commands are allowlisted GET requests. No shell, Python, login,",
+    "remote controls, or vehicle commands are available in this console."
+  ].join("\\n");
+  async function terminalRun(raw) {
+    const command = raw.trim();
+    if (!command) return;
+    terminalPrint("$ " + command, "terminal-command");
+    const [name, ...args] = command.toLowerCase().split(/\\s+/);
+    if (name === "help" && !args.length) { TERMINAL_HELP.split("\\n").forEach((x) => terminalPrint(x, "terminal-help")); return; }
+    if (name === "clear" && !args.length) { $("terminal-output").textContent = ""; return; }
+    if (name === "export" && !args.length) { terminalExport(); return; }
+    const endpoints = {
+      status: ["/api/vehicle/status", "status"],
+      capabilities: ["/api/vehicle/capabilities", "capabilities"],
+      diagnostics: ["/api/diagnostics", "diagnostics"]
+    };
+    let key = name;
+    if (["charging", "battery", "climate", "tyres"].includes(name)) key = "status";
+    if (!endpoints[key] || (name !== "status" && args.length)) {
+      terminalPrint("Unknown command or arguments. Type help.", "terminal-error"); return;
+    }
+    try {
+      terminalPrint("Reading " + key + "…", "terminal-muted");
+      const result = await api(endpoints[key][0]);
+      terminalCache[key] = terminalRedact(result);
+      if (name === "status" && args.includes("--raw")) {
+        terminalPrint(JSON.stringify(terminalCache.status, null, 2), "terminal-json"); return;
+      }
+      if (["charging", "battery", "climate", "tyres"].includes(name)) {
+        const patterns = {
+          charging: /(charg|power|current|voltage|energy|soc|range|reservation)/i,
+          battery: /(battery|soc|range|voltage|temperature|health|soh|odometer|consumption)/i,
+          climate: /(climate|cabin|outside|temperature|fan|air|pm.?25|steril|antivirus|purif)/i,
+          tyres: /(tyre|tire|pressure|temperature)/i
+        };
+        const matches = {};
+        function collect(obj, path = "") {
+          if (!obj || typeof obj !== "object") return;
+          for (const [k, v] of Object.entries(obj)) {
+            const p = path ? path + "." + k : k;
+            if (patterns[name].test(k)) matches[p] = v;
+            if (v && typeof v === "object") collect(v, p);
+          }
+        }
+        collect(terminalCache.status);
+        terminalPrint(Object.keys(matches).length ? JSON.stringify(matches, null, 2) : "No matching fields were returned in the current status response.", "terminal-json");
+      } else terminalPrint(JSON.stringify(terminalCache[key], null, 2), "terminal-json");
+    } catch (e) { terminalPrint(e.message, "terminal-error"); }
+  }
+  $("terminal-form").addEventListener("submit", async (ev) => {
+    ev.preventDefault();
+    const input = $("terminal-input");
+    const value = input.value;
+    input.value = "";
+    terminalHistory.push(value);
+    await terminalRun(value);
+  });
+  $("terminal-clear").addEventListener("click", () => { $("terminal-output").textContent = ""; });
+  function terminalExport() {
+    const report = { generated_at: new Date().toISOString(), mode: "READ_ONLY",
+      note: "Sanitized cockpit API output. Sensitive identifiers and location fields are redacted.",
+      results: terminalCache };
+    const blob = new Blob([JSON.stringify(report, null, 2)], { type: "application/json" });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement("a");
+    link.href = url; link.download = "aion-ph-probe-report.json"; link.click();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+    terminalPrint("Exported sanitized report.", "terminal-success");
+  }
+  $("terminal-export").addEventListener("click", terminalExport);
+
   async function loadDiag() { try { renderDiag(await api("/api/diagnostics")); } catch (e) { /* ignore */ } }
   function renderDiag(d) {
     kv($("kv-conn"), [

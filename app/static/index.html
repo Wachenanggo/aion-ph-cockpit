@@ -1,0 +1,216 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#0b1116">
+<meta name="description" content="Unofficial cockpit for GAC AION vehicles on Philippine accounts">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="AION PH">
+<meta name="referrer" content="no-referrer">
+<title>AION PH Cockpit</title>
+<link rel="manifest" href="/manifest.webmanifest">
+<link rel="icon" href="/static/icons/icon-192.png" type="image/png">
+<link rel="apple-touch-icon" href="/apple-touch-icon.png">
+<link rel="stylesheet" href="/static/styles.css">
+<script src="/static/app.js" defer></script>
+</head>
+<body>
+<header class="topbar">
+  <div class="brand"><span class="logo" aria-hidden="true"></span><span>AION <b>PH</b> Cockpit</span></div>
+  <div class="top-actions">
+    <span id="conn" class="pill pill-muted" role="status" aria-live="polite">Starting…</span>
+    <button id="btn-logout" class="ghost hidden" type="button">Sign out</button>
+  </div>
+</header>
+
+<div id="offline-banner" class="banner hidden" role="status">You are offline. Showing the app shell only; vehicle data needs a connection.</div>
+<div id="toast" class="toast hidden" role="alert" aria-live="assertive"></div>
+
+<main id="main">
+  <!-- Loading -->
+  <section id="view-loading" class="view card center">
+    <div class="spinner" aria-hidden="true"></div>
+    <p>Connecting to your cockpit…</p>
+  </section>
+
+  <!-- Step 1: region + phone -->
+  <section id="view-start" class="view hidden">
+    <div class="card">
+      <h1>Sign in with your GAC account</h1>
+      <p class="muted">Use the mobile number registered in the official GAC app for the Philippines.</p>
+      <div class="notice warn" role="note">
+        <strong>Before you sign in</strong>
+        <ul>
+          <li>GAC allows <b>one active session</b> per account. Signing in here may <b>sign the official GAC app out</b> on your phone, and signing in again in the official app may end this one.</li>
+          <li>This is an <b>unofficial</b> app, not made or supported by GAC. It talks to GAC's servers using a reverse-engineered protocol.</li>
+          <li>Your number and SMS code go only to this server and GAC. They are never stored in your browser.</li>
+          <li>Nothing is ever sent to your car without you pressing a button and confirming.</li>
+        </ul>
+      </div>
+      <form id="form-start" novalidate>
+        <label for="region">Country / region</label>
+        <select id="region" name="region" required></select>
+        <label for="mobile">Mobile number</label>
+        <div class="phone-row">
+          <span id="calling-code" class="prefix">+63</span>
+          <input id="mobile" name="mobile" type="tel" inputmode="tel" autocomplete="tel-national" placeholder="917 123 4567" maxlength="20" required>
+        </div>
+        <p class="hint">Enter 09XX XXX XXXX, 9XX XXX XXXX or +63 9XX XXX XXXX.</p>
+        <label class="check"><input id="ack" type="checkbox" required> I understand the official GAC app may be signed out.</label>
+        <button id="btn-start" class="primary" type="submit">Continue</button>
+      </form>
+    </div>
+    <details class="card install">
+      <summary>Install on iPhone, iPad or Android</summary>
+      <ol>
+        <li><b>iPhone / iPad (Safari):</b> tap the Share button, then <i>Add to Home Screen</i>.</li>
+        <li><b>Android (Chrome):</b> open the ⋮ menu, then <i>Install app</i> or <i>Add to Home screen</i>.</li>
+        <li><b>Desktop (Chrome / Edge):</b> click the install icon in the address bar.</li>
+      </ol>
+    </details>
+  </section>
+
+  <!-- Step 2: puzzle -->
+  <section id="view-captcha" class="view hidden">
+    <div class="card">
+      <h1>Verification puzzle</h1>
+      <p class="muted">GAC asks for this before sending an SMS code to <span id="phone-display"></span>. Slide the piece into the gap.</p>
+      <div class="puzzle-wrap">
+        <div class="puzzle" id="puzzle">
+          <img id="puzzle-bg" alt="Verification puzzle background with a missing piece" width="310" height="155">
+          <img id="puzzle-piece" alt="Movable puzzle piece" height="155">
+        </div>
+      </div>
+      <label for="puzzle-slider">Piece position</label>
+      <input id="puzzle-slider" type="range" min="0" max="263" step="1" value="0" aria-describedby="puzzle-help">
+      <p id="puzzle-help" class="hint">Drag the slider. With a keyboard, use the arrow keys to move one pixel.</p>
+      <p id="puzzle-msg" class="msg" role="status" aria-live="polite"></p>
+      <div class="row">
+        <button id="btn-puzzle" class="primary" type="button">Verify &amp; send SMS</button>
+        <button id="btn-puzzle-new" class="ghost" type="button">New puzzle</button>
+        <button class="ghost js-cancel" type="button">Cancel</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- Step 3: SMS code -->
+  <section id="view-code" class="view hidden">
+    <div class="card">
+      <h1>Enter the SMS code</h1>
+      <p class="muted">Type the code GAC sent by SMS. Never share it with anyone, including support or chat assistants.</p>
+      <form id="form-code" novalidate>
+        <label for="code">Verification code</label>
+        <input id="code" name="code" type="text" inputmode="numeric" autocomplete="one-time-code" pattern="[0-9]*" maxlength="8" required>
+        <p id="code-msg" class="msg" role="status" aria-live="polite"></p>
+        <div class="row">
+          <button id="btn-code" class="primary" type="submit">Sign in</button>
+          <button class="ghost js-cancel" type="button">Cancel</button>
+        </div>
+      </form>
+    </div>
+  </section>
+
+  <!-- Step 4: vehicles -->
+  <section id="view-vehicles" class="view hidden">
+    <div class="card">
+      <h1>Choose your vehicle</h1>
+      <div id="vehicle-list" class="vehicle-list"></div>
+      <p id="vehicles-empty" class="muted hidden">No vehicles were found on this GAC account.</p>
+      <button id="btn-vehicles-refresh" class="ghost" type="button">Reload list</button>
+    </div>
+  </section>
+
+  <!-- Dashboard -->
+  <section id="view-dashboard" class="view hidden">
+    <div class="grid">
+      <article class="card hero" aria-labelledby="veh-name">
+        <div class="hero-head">
+          <div>
+            <h1 id="veh-name">Vehicle</h1>
+            <p class="muted" id="veh-sub"></p>
+          </div>
+          <button id="btn-refresh" class="ghost" type="button" aria-label="Refresh vehicle status">↻ Refresh</button>
+        </div>
+        <div class="hero-main">
+          <div class="gauge" id="gauge" role="img" aria-label="Battery state of charge">
+            <div class="gauge-fill" id="gauge-fill"></div>
+            <div class="gauge-text"><span id="soc">—</span><small>battery</small></div>
+          </div>
+          <dl class="kv big">
+            <div><dt>Range</dt><dd id="range">—</dd></div>
+            <div><dt>Charging</dt><dd id="charge-state">—</dd></div>
+            <div><dt>Doors</dt><dd id="lock-state">—</dd></div>
+            <div><dt>Car online</dt><dd id="online">—</dd></div>
+          </dl>
+        </div>
+        <p class="updated" id="updated" aria-live="polite"></p>
+        <p class="stale hidden" id="stale"></p>
+      </article>
+
+      <article class="card" aria-labelledby="h-battery">
+        <h2 id="h-battery">Battery &amp; charging</h2>
+        <dl class="kv" id="kv-battery"></dl>
+      </article>
+
+      <article class="card" aria-labelledby="h-climate">
+        <h2 id="h-climate">Climate</h2>
+        <dl class="kv" id="kv-climate"></dl>
+        <div class="controls" id="climate-controls">
+          <div class="temp-row">
+            <button class="round" id="temp-down" type="button" aria-label="Lower temperature">−</button>
+            <output id="temp-value" aria-live="polite">24.0 °C</output>
+            <button class="round" id="temp-up" type="button" aria-label="Raise temperature">+</button>
+          </div>
+          <label for="climate-minutes">Run for</label>
+          <select id="climate-minutes"><option value="10">10 min</option><option value="15" selected>15 min</option><option value="20">20 min</option><option value="30">30 min</option></select>
+          <label for="fan-speed" id="fan-label">Fan speed</label>
+          <select id="fan-speed"></select>
+          <div class="cmd-buttons" id="climate-buttons"></div>
+        </div>
+      </article>
+
+      <article class="card" aria-labelledby="h-body">
+        <h2 id="h-body">Doors &amp; windows</h2>
+        <dl class="kv" id="kv-body"></dl>
+        <div class="cmd-buttons" id="body-buttons"></div>
+      </article>
+
+      <article class="card" aria-labelledby="h-location">
+        <h2 id="h-location">Location &amp; tyres</h2>
+        <dl class="kv" id="kv-location"></dl>
+      </article>
+
+      <article class="card" aria-labelledby="h-conn">
+        <h2 id="h-conn">Connection</h2>
+        <dl class="kv" id="kv-conn"></dl>
+        <div class="row">
+          <button id="btn-reconnect" class="ghost" type="button">Reconnect</button>
+          <button id="btn-switch" class="ghost hidden" type="button">Switch vehicle</button>
+        </div>
+        <p class="hint">Status reads are limited to one every 30 seconds to respect GAC's servers. Remote actions appear only when your car's capability list allows them.</p>
+      </article>
+    </div>
+    <div id="cmd-status" class="cmd-status hidden" role="status" aria-live="polite"></div>
+  </section>
+</main>
+
+<dialog id="confirm-dialog" aria-labelledby="confirm-title">
+  <form method="dialog">
+    <h2 id="confirm-title">Confirm</h2>
+    <p id="confirm-text"></p>
+    <p id="confirm-warning" class="notice warn"></p>
+    <div class="row end">
+      <button value="cancel" class="ghost" type="submit">Cancel</button>
+      <button value="ok" class="danger" type="submit" id="confirm-ok">Send to car</button>
+    </div>
+  </form>
+</dialog>
+
+<footer class="foot">
+  <p>Unofficial. Not affiliated with GAC. Built on the MIT-licensed <i>gac-connect</i> library. <span id="version"></span></p>
+</footer>
+</body>
+</html>

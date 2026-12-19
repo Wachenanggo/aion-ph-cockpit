@@ -6,3 +6,4 @@ cryptography>=44,<51
 pydantic>=2.7,<3
 # Charge-window scheduling in the vendored library needs a time-zone database in slim images.
 tzdata>=2024.1
+requests>=2.32,<3

@@ -8,14 +8,18 @@ import os
 import re
 import sys
 import time
-from datetime import datetime, timezone
+from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 from urllib.parse import urljoin
 
 import requests
 
-SENSITIVE = re.compile(r"(vin|phone|mobile|token|cookie|secret|password|authorization|latitude|longitude|gps|coordinate|address)", re.I)
+SENSITIVE = re.compile(
+    r"(vin|phone|mobile|token|cookie|secret|password|authorization|"
+    r"latitude|longitude|gps|coordinate|address)",
+    re.I,
+)
 
 
 def redact(value: Any, key: str = "") -> Any:
@@ -42,7 +46,11 @@ def main() -> int:
     sid = os.getenv("AION_SID")
     csrf = os.getenv("AION_CSRF")
     if not sid or not csrf:
-        print("Missing AION_SID or AION_CSRF. Use the active cockpit browser session values; do not paste them into chat.", file=sys.stderr)
+        print(
+            "Missing AION_SID or AION_CSRF. Use active cockpit browser "
+            "session values; never paste them into chat.",
+            file=sys.stderr,
+        )
         return 2
 
     base = args.base_url.rstrip("/") + "/"
@@ -55,8 +63,11 @@ def main() -> int:
         paths.append(("diagnostics", "api/diagnostics"))
 
     report: dict[str, Any] = {
-        "probe": {"tool": "aion-ph-cockpit-readonly-cli", "created_at": datetime.now(timezone.utc).isoformat(),
-                  "base_url": args.base_url, "mode": "READ_ONLY", "note": "No login, commands, or vehicle controls are invoked."},
+        "probe": {"tool": "aion-ph-cockpit-readonly-cli", "created_at": datetime.now(UTC).isoformat(),
+                  "base_url": args.base_url,
+            "mode": "READ_ONLY",
+            "note": "No login, commands, or vehicle controls are invoked.",
+        },
         "results": {}
     }
     for name, path in paths:

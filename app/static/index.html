@@ -125,8 +125,13 @@
 
   <!-- Dashboard -->
   <section id="view-dashboard" class="view hidden">
-    <div class="grid">
-      <article class="card hero" aria-labelledby="veh-name">
+    <div class="dashboard-shell">
+      <nav class="dashboard-nav" aria-label="Dashboard sections">
+        <a class="active" href="#vehicle-overview">⌂<small>Home</small></a><a href="#charging-panel">ϟ<small>Charging</small></a><a href="#climate-panel">❋<small>Climate</small></a><a href="#vehicle-access">▣<small>Vehicle</small></a><a href="#location-panel">⌖<small>Location</small></a><a href="#diagnostics-panel">⌁<small>Diagnostics</small></a><a href="#api-terminal">›_<small>Terminal</small></a>
+      </nav>
+      <div class="dashboard-content">
+      <div class="grid">
+      <article id="vehicle-overview" class="card hero" aria-labelledby="veh-name">
         <div class="hero-head">
           <div>
             <h1 id="veh-name">Vehicle</h1>
@@ -150,12 +155,12 @@
         <p class="stale hidden" id="stale"></p>
       </article>
 
-      <article class="card" aria-labelledby="h-battery">
+      <article id="charging-panel" class="card" aria-labelledby="h-battery">
         <h2 id="h-battery">Battery &amp; charging</h2>
         <dl class="kv" id="kv-battery"></dl>
       </article>
 
-      <article class="card" aria-labelledby="h-climate">
+      <article id="climate-panel" class="card" aria-labelledby="h-climate">
         <h2 id="h-climate">Climate</h2>
         <dl class="kv" id="kv-climate"></dl>
         <div class="controls" id="climate-controls">
@@ -172,18 +177,18 @@
         </div>
       </article>
 
-      <article class="card" aria-labelledby="h-body">
+      <article id="vehicle-access" class="card" aria-labelledby="h-body">
         <h2 id="h-body">Doors &amp; windows</h2>
         <dl class="kv" id="kv-body"></dl>
         <div class="cmd-buttons" id="body-buttons"></div>
       </article>
 
-      <article class="card" aria-labelledby="h-location">
+      <article id="location-panel" class="card" aria-labelledby="h-location">
         <h2 id="h-location">Location &amp; tyres</h2>
         <dl class="kv" id="kv-location"></dl>
       </article>
 
-      <article class="card" aria-labelledby="h-conn">
+      <article id="diagnostics-panel" class="card" aria-labelledby="h-conn">
         <h2 id="h-conn">Connection</h2>
         <dl class="kv" id="kv-conn"></dl>
         <div class="row">
@@ -193,9 +198,9 @@
         <p class="hint">Status reads are limited to one every 30 seconds to respect GAC's servers. Remote actions appear only when your car's capability list allows them.</p>
       </article>
     </div>
-    <section class="card terminal-card" aria-labelledby="terminal-title">
+    <section id="api-terminal" class="card terminal-card" aria-labelledby="terminal-title">
       <div class="terminal-head"><div><h2 id="terminal-title">API Terminal</h2><p class="hint">Read-only GAC telemetry and capability inspection. No vehicle controls.</p></div><span class="terminal-mode">READ ONLY</span></div>
-      <div id="terminal-output" class="terminal-output" role="log" aria-live="polite" aria-label="Terminal output"><div class="terminal-line terminal-command">$ help</div><pre class="terminal-help-block">Available commands (all read-only):
+      <div class="terminal-layout"><div class="terminal-main"><div id="terminal-output" class="terminal-output" role="log" aria-live="polite" aria-label="Terminal output"><div class="terminal-line terminal-command">$ help</div><pre class="terminal-help-block">Available commands (all read-only):
   help                 Show this command list
   status               Read vehicle status
   status --raw         Show sanitized JSON
@@ -215,8 +220,9 @@ No shell, Python, login, or vehicle controls.</pre></div>
         <input id="terminal-input" type="text" inputmode="text" autocapitalize="off" spellcheck="false" placeholder="help" aria-label="Terminal command">
         <button type="submit" class="terminal-run">Run</button>
       </form>
-      <div class="terminal-actions"><button id="terminal-clear" class="ghost" type="button">Clear output</button><button id="terminal-export" class="ghost" type="button">Export report</button></div>
+      <div class="terminal-actions"><button id="terminal-clear" class="ghost" type="button">Clear output</button><button id="terminal-export" class="ghost" type="button">Export report</button></div></div><aside class="terminal-quick"><b>Quick commands</b><button type="button" data-terminal-command="status">▣ Status</button><button type="button" data-terminal-command="charging">ϟ Charging</button><button type="button" data-terminal-command="battery">▣ Battery</button><button type="button" data-terminal-command="climate">❋ Climate</button><button type="button" data-terminal-command="capabilities">☷ Capabilities</button><button type="button" data-terminal-command="export">⇩ Export</button></aside></div>
     </section>
+    </div></div>
     <div id="cmd-status" class="cmd-status hidden" role="status" aria-live="polite"></div>
   </section>
 </main>

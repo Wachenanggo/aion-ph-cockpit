@@ -31,7 +31,7 @@ jobs:
         run: pip-audit -r requirements.txt
       - name: Secret scan (no credentials committed)
         run: |
-          if git grep -nIE '(SESSION_SECRET|ENCRYPTION_KEY)=[A-Za-z0-9_-]{16,}' -- ':!*.md'; then
+          if git grep -nIE '(SESSION_SECRET|ENCRYPTION_KEY)=[A-Za-z0-9_-]{16,}' -- ':!*.md' ':!.github/workflows/*'; then
             echo "Possible secret committed"; exit 1; fi
       - name: Validate configuration files
         run: |

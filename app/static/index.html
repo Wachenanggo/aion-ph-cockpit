@@ -195,7 +195,21 @@
     </div>
     <section class="card terminal-card" aria-labelledby="terminal-title">
       <div class="terminal-head"><div><h2 id="terminal-title">API Terminal</h2><p class="hint">Read-only GAC telemetry and capability inspection. No vehicle controls.</p></div><span class="terminal-mode">READ ONLY</span></div>
-      <div id="terminal-output" class="terminal-output" role="log" aria-live="polite" aria-label="Terminal output"><div class="terminal-line terminal-muted">AION PH Cockpit diagnostic console. Type <b>help</b> to list commands.</div></div>
+      <div id="terminal-output" class="terminal-output" role="log" aria-live="polite" aria-label="Terminal output"><div class="terminal-line terminal-command">$ help</div><pre class="terminal-help-block">Available commands (all read-only):
+  help                 Show this command list
+  status               Read vehicle status
+  status --raw         Show sanitized JSON
+  capabilities         Read supported vehicle features
+  charging             Show charging data
+  battery              Show battery telemetry
+  climate              Show climate / PM2.5 fields
+  tyres                Show tyre pressure and temperature
+  diagnostics          Read connection diagnostics
+  export               Download sanitized JSON report
+  clear                Clear terminal output
+
+Safety: allowlisted read-only requests only.
+No shell, Python, login, or vehicle controls.</pre></div>
       <form id="terminal-form" class="terminal-form" autocomplete="off">
         <label class="terminal-prompt" for="terminal-input">$</label>
         <input id="terminal-input" type="text" inputmode="text" autocapitalize="off" spellcheck="false" placeholder="help" aria-label="Terminal command">

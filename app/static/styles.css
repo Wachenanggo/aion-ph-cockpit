@@ -133,3 +133,68 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
 .terminal-actions button { min-height:40px; font-size:.86rem; }
 
 .terminal-help-block { margin: 0; color: #91a6b2; white-space: pre-wrap; overflow-wrap: anywhere; font: inherit; }
+
+
+/* AION PH cockpit layout refresh — responsive, telemetry-first */
+main { max-width: 1680px; padding: 14px 18px 24px; }
+body { background: radial-gradient(ellipse at 72% 0%, rgba(0,194,190,.10), transparent 38%), #061117; }
+.topbar { background: rgba(4,15,21,.96); border-bottom-color: rgba(45,212,191,.22); }
+.brand { font-size: 1.22rem; font-weight: 800; }
+.logo { width:32px; height:32px; }
+.dashboard-shell { display:grid; grid-template-columns:76px minmax(0,1fr); gap:14px; align-items:start; }
+.dashboard-nav { position:sticky; top:82px; display:flex; flex-direction:column; gap:8px; padding:8px 5px; background:rgba(5,24,31,.92); border:1px solid rgba(45,212,191,.22); border-radius:16px; }
+.dashboard-nav a { min-height:62px; display:flex; flex-direction:column; align-items:center; justify-content:center; gap:2px; text-decoration:none; color:#b8cbd2; border:1px solid transparent; border-radius:11px; font-size:1.35rem; font-weight:800; }
+.dashboard-nav a small { font-size:.68rem; font-weight:650; }
+.dashboard-nav a.active,.dashboard-nav a:hover { color:#eaffff; background:linear-gradient(135deg,rgba(0,224,211,.22),rgba(0,110,112,.12)); border-color:#10bfc0; box-shadow:inset 3px 0 #11d8d0,0 0 18px rgba(0,220,210,.10); }
+.dashboard-content { min-width:0; }
+.grid { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px; }
+.card { background:linear-gradient(145deg,rgba(12,34,43,.98),rgba(7,22,29,.98)); border:1px solid rgba(63,190,196,.38); border-radius:17px; box-shadow:0 8px 24px rgba(0,0,0,.22),inset 0 1px rgba(255,255,255,.025); padding:16px; margin:0; }
+.card h2 { color:#e6fbff; font-size:.98rem; letter-spacing:.015em; text-transform:none; }
+.hero { grid-column:span 1; background:radial-gradient(ellipse at 24% 65%,rgba(0,196,196,.20),transparent 46%),linear-gradient(145deg,#102e39,#081820); }
+.hero h1 { font-size:1.45rem; }
+.hero-main { justify-content:space-around; gap:16px; }
+.gauge { width:132px; height:132px; background:conic-gradient(#08d6d1 calc(var(--pct)*1%),#213b46 0); }
+.gauge-fill { background:#0a2029; }
+.gauge-text span { color:#f0ffff; }
+.kv { gap:12px 14px; }
+.kv dt { color:#8faeb9; }
+.kv dd { color:#effcff; }
+#charging-panel { grid-column:span 2; }
+#climate-panel { grid-column:span 2; }
+#vehicle-access,#location-panel,#diagnostics-panel { min-width:0; }
+#charging-panel .kv { grid-template-columns:repeat(3,minmax(0,1fr)); }
+#charging-panel .kv div { padding:8px 10px; border:1px solid rgba(67,133,148,.22); border-radius:10px; background:rgba(4,20,27,.48); }
+#climate-panel .kv,#vehicle-access .kv { grid-template-columns:repeat(3,minmax(0,1fr)); }
+.controls { border-top:1px solid rgba(71,145,155,.25); margin-top:12px; padding-top:4px; }
+.cmd-buttons button { background:rgba(13,49,58,.9); border-color:rgba(45,212,191,.26); }
+.round { border-color:#1bb9b7; color:#dfffff; }
+input[type=tel],input[type=text],select { background:#071820; border-color:#31515d; }
+.terminal-card { margin-top:14px; border:1px solid #12d4ca; box-shadow:0 0 22px rgba(0,212,202,.08); }
+.terminal-head { align-items:center; }
+.terminal-head h2 { font-size:1.08rem; margin-bottom:2px; }
+.terminal-layout { display:grid; grid-template-columns:minmax(0,1fr) 190px; gap:12px; }
+.terminal-main { min-width:0; }
+.terminal-output { min-height:190px; background:#030b10; border-color:#31515d; color:#d9f7e9; }
+.terminal-form input { background:#030b10; }
+.terminal-run { background:#08bfb7; color:#001d20; border-color:#20e6dc; }
+.terminal-quick { display:flex; flex-direction:column; gap:7px; padding:12px; background:rgba(4,22,29,.8); border:1px solid rgba(45,212,191,.3); border-radius:12px; }
+.terminal-quick b { color:#e8ffff; margin-bottom:4px; }
+.terminal-quick button { min-height:38px; text-align:left; padding:6px 10px; background:#102d37; color:#e8ffff; border:1px solid rgba(91,164,174,.24); font-size:.84rem; }
+.terminal-quick button:hover { border-color:#14d5cc; }
+.terminal-mode { color:#53f3a1; border-color:#168b67; }
+.updated { border-top:1px solid rgba(70,145,155,.2); padding-top:9px; }
+#location-panel a { overflow-wrap:anywhere; }
+@media (max-width:1050px) { .grid { grid-template-columns:repeat(2,minmax(0,1fr)); } #charging-panel,#climate-panel { grid-column:span 2; } }
+@media (max-width:700px) {
+ main { padding:10px; }
+ .dashboard-shell { grid-template-columns:1fr; gap:10px; }
+ .dashboard-nav { position:static; flex-direction:row; overflow-x:auto; justify-content:flex-start; padding:5px; }
+ .dashboard-nav a { min-width:66px; min-height:54px; font-size:1.1rem; }
+ .grid { grid-template-columns:1fr; gap:10px; }
+ .hero,#charging-panel,#climate-panel { grid-column:span 1; }
+ #charging-panel .kv,#climate-panel .kv,#vehicle-access .kv { grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .terminal-layout { grid-template-columns:1fr; }
+ .terminal-quick { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); }
+ .terminal-quick b { grid-column:1/-1; }
+ .hero-main { justify-content:flex-start; }
+}

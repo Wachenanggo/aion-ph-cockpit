@@ -359,13 +359,13 @@
     "",
     "Safety: commands are allowlisted GET requests. No shell, Python, login,",
     "remote controls, or vehicle commands are available in this console."
-  ].join("\\n");
+  ].join("\n");
   async function terminalRun(raw) {
     const command = raw.trim();
     if (!command) return;
     terminalPrint("$ " + command, "terminal-command");
-    const [name, ...args] = command.toLowerCase().split(/\\s+/);
-    if (name === "help" && !args.length) { TERMINAL_HELP.split("\\n").forEach((x) => terminalPrint(x, "terminal-help")); return; }
+    const [name, ...args] = command.toLowerCase().split(/\s+/);
+    if (name === "help" && !args.length) { TERMINAL_HELP.split("\n").forEach((x) => terminalPrint(x, "terminal-help")); return; }
     if (name === "clear" && !args.length) { $("terminal-output").textContent = ""; return; }
     if (name === "export" && !args.length) { terminalExport(); return; }
     const endpoints = {

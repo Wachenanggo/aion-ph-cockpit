@@ -113,3 +113,21 @@ dialog::backdrop { background: rgba(0, 0, 0, .6); }
 .install ol { padding-left: 20px; }
 .install summary { cursor: pointer; font-weight: 650; min-height: 32px; }
 .foot { text-align: center; color: var(--muted); font-size: .78rem; padding: 10px 16px 24px; }
+
+/* Read-only diagnostic terminal */
+.terminal-card { margin-top: 16px; }
+.terminal-head { display:flex; align-items:flex-start; justify-content:space-between; gap:12px; }
+.terminal-mode { color:#86efac; border:1px solid rgba(134,239,172,.35); border-radius:999px; padding:4px 9px; font-size:.72rem; font-weight:750; letter-spacing:.08em; white-space:nowrap; }
+.terminal-output { background:#081117; color:#b7f7d0; border:1px solid #263b46; border-radius:12px; padding:14px; min-height:190px; max-height:420px; overflow:auto; font: .82rem/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; white-space:pre-wrap; overflow-wrap:anywhere; }
+.terminal-line { margin:0 0 3px; }
+.terminal-command { color:#7dd3fc; margin-top:8px; }
+.terminal-muted,.terminal-help { color:#91a6b2; }
+.terminal-json { color:#a7f3d0; }
+.terminal-error { color:#fca5a5; }
+.terminal-success { color:#86efac; }
+.terminal-form { display:flex; align-items:center; gap:9px; margin-top:10px; }
+.terminal-prompt { color:#86efac; font:700 1rem ui-monospace,monospace; margin:0; }
+.terminal-form input { min-width:0; flex:1; font: .92rem ui-monospace,monospace; background:#081117; border-color:#35505e; }
+.terminal-run { background:#164e46; color:#d1fae5; border:1px solid #2dd4bf; min-width:64px; }
+.terminal-actions { display:flex; gap:9px; flex-wrap:wrap; margin-top:10px; }
+.terminal-actions button { min-height:40px; font-size:.86rem; }

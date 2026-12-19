@@ -427,6 +427,19 @@
     terminalPrint("Exported sanitized report.", "terminal-success");
   }
   $("terminal-export").addEventListener("click", terminalExport);
+  document.querySelectorAll("[data-terminal-command]").forEach((button) => {
+    button.addEventListener("click", () => {
+      const input = $("terminal-input");
+      input.value = button.dataset.terminalCommand;
+      $("terminal-form").requestSubmit();
+    });
+  });
+  document.querySelectorAll(".dashboard-nav a").forEach((link) => {
+    link.addEventListener("click", () => {
+      document.querySelectorAll(".dashboard-nav a").forEach((item) => item.classList.remove("active"));
+      link.classList.add("active");
+    });
+  });
 
   async function loadDiag() { try { renderDiag(await api("/api/diagnostics")); } catch (e) { /* ignore */ } }
   function renderDiag(d) {

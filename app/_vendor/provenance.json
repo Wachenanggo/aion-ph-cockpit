@@ -1,0 +1,41 @@
+{
+  "format": 1,
+  "source": "https://github.com/leecaochang/gac-connect",
+  "upstream": "https://github.com/wattferry/gac-connect",
+  "commit": "4c8cd0d1cbed3cabd241e9b935b8644968e2497b",
+  "version": "0.5.1",
+  "requires_python": ">=3.11",
+  "dependencies": [
+    "aiohttp>=3.9",
+    "cryptography>=44",
+    "aiomqtt>=2.0,<3"
+  ],
+  "excluded": [
+    "cli.py"
+  ],
+  "sha256": {
+    "__init__.py": "747f82ceab136890620a2335ca3315e4ee268bb6a3d9bccf1f515aa14a31da7b",
+    "gac_connect/LICENSE": "57bc988e8f2b38d66b35f0bea5247f28978cd1bb83b91308a4d4a23b0b707108",
+    "gac_connect/__init__.py": "9717004d30bce91e368570d18d0a17aded864a69bd38b63894cedc589e48f316",
+    "gac_connect/_material.pem": "fd0f684059f51cc9df4ac60f54618ee7b7f3ae1dc0e7896d903b6729731a5e38",
+    "gac_connect/_material_uk.pem": "5841e40ade597509d837fa6bf779aaf1a6b088213d802bb2e4a895fc8f67f95c",
+    "gac_connect/alerts.py": "fc38876d7958758b300964204a16f05193fa11178a4e1e95e8aa8a4454c942bb",
+    "gac_connect/auth.py": "c88ac6746d668f0e320ef4f4bd7eabbd24bbc73818e4f0bfe6132b3e6bb8827a",
+    "gac_connect/capabilities.py": "5565d97687a6f584b362f33199199b0c6374462c573f13ad0307eefb493b62a0",
+    "gac_connect/client.py": "58f364f5a081ea6fdd544404e64025e0f16dd2a52b1d397a302ec58b8a76847a",
+    "gac_connect/commands.py": "e1144215d2abad4b428e9db3357dbf16afaa0c23f817a990b2b3c5a87f34fa59",
+    "gac_connect/const.py": "9d449cd955cfce99af9c043c91acdb077514d8265e3d5c54874be91edfc3907c",
+    "gac_connect/crypto.py": "116d85428920bb90bf7f5ed95765263aa187791a999cda29f089ce819c47eb41",
+    "gac_connect/errors.py": "ccb27c59d7a4bf68dfd4b826372e84e1510eea301961e8f8429e5571579044bd",
+    "gac_connect/keys.py": "cd8046dfd6befe92b197d12d3e6ddb9c1ef76b93ee7f1f0a2650e126eec53b84",
+    "gac_connect/limits.py": "08b43fb32b5bfa902952265bea6bf975976b0af0c9e675c3b6e58aba7f1b3aa3",
+    "gac_connect/models.py": "5af5a782261be157584322cf3fdab8b8e3ed550f121d3d3ee4f58a942ba87ebe",
+    "gac_connect/phone.py": "dc21e22b67ad4e7e027476594227aca7b91ba43c50fea527030c6d77e3dc7eec",
+    "gac_connect/push.py": "c6e6461c5bfbadaeeec1b674ff0c85b9afeb2dfaa400c90a41b1c436b14b2bb7",
+    "gac_connect/puzzle.py": "418aa097c6f2d3dba4e6bcf8992ec22a054151d6463ba2c668f7f191848a9947",
+    "gac_connect/py.typed": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "gac_connect/session.py": "847a89520d2cb9c3cf2e97cd297601b09d4671b8403ff299bd5f913ed6db396b",
+    "gac_connect/signing.py": "57acfbbe3a704a09e9a9c2930a3269d064b91a8561948e3899e9bc28ca43873f",
+    "gac_connect/vehicle.py": "e0e9402a31edb23f4ecda27cd9c70547ab071b21de361fae5e6c73907cfeea43"
+  }
+}

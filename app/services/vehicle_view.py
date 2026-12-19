@@ -1,0 +1,157 @@
+"""Turns the library's decoded VehicleStatus into the dashboard's JSON.
+
+Rules:
+* A value the car did not report is ``null``; the UI shows "Unavailable".
+* Where the capability list or model evidence says a feature is absent, the
+  section carries ``"supported": false`` and the UI shows "Not supported".
+* Nothing is invented, interpolated or defaulted.
+"""
+from __future__ import annotations
+
+import hashlib
+import hmac
+import time
+from typing import Any
+
+from .._vendor.gac_connect.capabilities import Capabilities, Support
+from .._vendor.gac_connect.models import ChargingMode, Vehicle, VehicleStatus, doors_locked
+
+
+def vehicle_id(secret: str, vin: str) -> str:
+    return hmac.new(secret.encode(), vin.encode(), hashlib.sha256).hexdigest()[:20]
+
+
+def mask_vin(vin: str) -> str:
+    vin = vin.strip()
+    return f"{vin[:3]}{'•' * max(0, len(vin) - 7)}{vin[-4:]}" if len(vin) > 7 else "•" * len(vin)
+
+
+def vehicle_summary(secret: str, v: Vehicle) -> dict[str, Any]:
+    return {
+        "id": vehicle_id(secret, v.vin),
+        "vin_masked": mask_vin(v.vin),
+        "model": v.model,
+        "plate": v.plate,
+        "color": v.color,
+        "default": v.default,
+    }
+
+
+def _support(caps: Capabilities | None, feature: str) -> str:
+    if caps is None:
+        return "unknown"
+    return caps.feature(feature).state.value
+
+
+def _charging_state(s: VehicleStatus) -> str | None:
+    if s.charging is True:
+        return "charging"
+    if s.plugged_in is True and s.charging is False:
+        return "plugged_in_not_charging"
+    if s.plugged_in is False:
+        return "not_plugged_in"
+    if s.charging is False:
+        return "not_charging"
+    return None
+
+
+def _mode(mode: ChargingMode | None) -> str | None:
+    return None if mode is None else mode.name.lower()
+
+
+def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: str | None,
+                   fetched_at: float, source: str, stale_error: str | None = None) -> dict[str, Any]:
+    s = status
+    locked = doors_locked(s, model)
+    tyres = [
+        {"position": t.position, "pressure_kpa": t.pressure_kpa, "temperature_c": t.temperature_c}
+        for t in s.tyres if t.pressure_kpa is not None or t.temperature_c is not None
+    ]
+    has_location = s.latitude is not None and s.longitude is not None
+    return {
+        "source": source,                      # "live" | "cached"
+        "fetched_at": int(fetched_at * 1000),  # when this server read it from GAC
+        "vehicle_updated_at": s.updated_ms,    # when the car last reported (GAC's clock)
+        "age_seconds": max(0, int(time.time() - fetched_at)),
+        "stale_error": stale_error,
+        "online": s.online,
+        "power_on": s.power_on,
+        "battery": {
+            "soc_percent": s.soc,
+            "range_km": s.range_km,
+            "aux_voltage_v": s.aux_voltage,
+            "battery_temp_c": s.battery_temp_c,
+            "odometer_km": s.odometer_km,
+            "trip_consumption_kwh_100km": s.trip_consumption_kwh_100km,
+        },
+        "charging": {
+            "state": _charging_state(s),
+            "charging": s.charging,
+            "plugged_in": s.plugged_in,
+            "charge_ended": s.charge_ended,
+            "connector_locked": s.charger_locked,
+            "current_a": s.charge_current_a,
+            "voltage_v": s.charge_voltage_v,
+            "power_kw": s.charge_power_kw,
+            "estimated_minutes_remaining": s.estimated_charge_minutes,
+            "mode": _mode(s.charging_mode),
+            "window_start": s.charge_window_start,
+            "window_stop": s.charge_window_stop,
+        },
+        "body": {
+            "locked": locked,
+            "doors_open": s.door_open,
+            "windows_open": s.window_open,
+            "tailgate_open": s.hatch_open,
+            "hood_open": s.hood_open,
+            "doors": {
+                "front_left": s.front_left_door_open, "front_right": s.front_right_door_open,
+                "rear_left": s.rear_left_door_open, "rear_right": s.rear_right_door_open,
+            },
+            "windows": {
+                "front_left": s.front_left_window_open, "front_right": s.front_right_window_open,
+                "rear_left": s.rear_left_window_open, "rear_right": s.rear_right_window_open,
+            },
+            "sunroof_open": s.sunroof_open,
+            "sunroof_supported": _support(caps, "sunroof"),
+        },
+        "tyres": {
+            "supported": "unsupported" if not tyres and _support(caps, "tyre_1_pressure") == "unsupported"
+            else ("supported" if tyres else "unknown"),
+            "items": tyres,
+        },
+        "climate": {
+            "ac_on": s.ac_on,
+            "target_temp_c": s.ac_target_temp_c,
+            "fan_strength": s.ac_fan_strength,
+            "auto": s.ac_auto_on,
+            "compressor_on": s.ac_compressor_on,
+            "cabin_temp_c": s.cabin_temp_c,
+            "outside_temp_c": s.outside_temp_c,
+            "pm25": s.pm25,
+            "supported": _support(caps, "climate"),
+        },
+        "location": {
+            "latitude": s.latitude if has_location else None,
+            "longitude": s.longitude if has_location else None,
+            "available": has_location,
+        },
+    }
+
+
+def capability_payload(caps: Capabilities | None, ranges: dict[str, tuple[int, ...]], source: str) -> dict:
+    if caps is None:
+        return {"source": source, "features": {}, "ranges": {}}
+    interesting = ("climate", "doors", "windows", "tailgate", "sunroof", "lights", "horn", "charge_control",
+                   "location", "fridge", "steering_heat", "battery_precondition", "tyre_1_pressure")
+    feats = {}
+    for name in interesting:
+        cap = caps.feature(name)
+        feats[name] = {"state": cap.state.value, "source": cap.source}
+    return {
+        "source": source,
+        "features": feats,
+        "ranges": {k: list(v) for k, v in ranges.items()},
+        "note": "Read-only telemetry never proves that a remote command works.",
+        "supported_value": Support.SUPPORTED.value,
+    }

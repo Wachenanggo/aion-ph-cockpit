@@ -46,7 +46,8 @@ def test_nav_sections_have_a_page_section_each():
 
 def test_quick_commands_are_terminal_commands():
     quick = set(re.findall(r'data-cmd="([a-z]+)"', HTML))
-    assert quick == {"status", "charging", "battery", "climate", "tyres", "capabilities", "diagnostics", "export"}
+    assert quick == {"status", "charging", "battery", "climate", "tyres", "capabilities", "diagnostics", "export",
+                     "alerts", "keys", "raw"}
     for cmd in quick:
         assert f'"{cmd}"' in JS or f"{cmd}:" in JS or f"'{cmd}'" in JS or f"name === \"{cmd}\"" in JS
 
@@ -80,7 +81,8 @@ def test_terminal_is_read_only_in_script():
     assert paths <= {"/api/vehicle/status", "/api/vehicle/capabilities", "/api/diagnostics", "/api/vehicles",
                      "/api/session", "/api/version", "/api/vehicles/select", "/api/vehicle/commands",
                      "/api/vehicle/commands/", "/api/reconnect", "/api/auth/start", "/api/auth/puzzle",
-                     "/api/auth/puzzle/new", "/api/auth/verify", "/api/auth/cancel", "/api/auth/logout"}
+                     "/api/auth/puzzle/new", "/api/auth/verify", "/api/auth/cancel", "/api/auth/logout",
+                     "/api/vehicle/raw", "/api/vehicle/raw/capabilities", "/api/vehicle/alerts"}
 
 
 def test_css_defines_palette_as_variables():
@@ -138,4 +140,24 @@ def test_compact_nav_has_five_slots_and_a_more_sheet_with_the_rest():
 def test_charge_history_never_shows_invented_energy_or_type():
     body = JS[JS.index("function renderHistory"):JS.index("function renderCoverage")]
     assert "energy_kwh" not in body and "charge_type" not in body
-    assert body.count('cell("Not reported")') == 2
+    # The list says plainly that energy and AC/DC are not reported instead of showing a value.
+    assert "Energy and AC/DC are not reported by the car." in HTML
+
+
+def test_probe_commands_take_one_checked_argument():
+    # Typed arguments are checked against a short pattern and never become part of a request path.
+    assert "const ARG_RE = /^[a-z0-9_.-]{1,40}$/i;" in JS
+    body = JS[JS.index("async function runCommand"):JS.index("async function cmdRaw")]
+    assert "ARG_RE.test(args[0])" in body and "args.length > 1" in body
+    for fn in ("cmdRaw", "cmdKeys", "cmdFind", "cmdAlerts", "cmdCapabilities"):
+        seg = JS[JS.index("async function " + fn):]
+        seg = seg[:seg.index("\n  }\n")]
+        assert "+ arg" not in seg.split("api(")[-1][:60] and "method:" not in seg
+
+
+def test_access_tiles_send_only_available_actions():
+    body = JS[JS.index("function renderAccess"):JS.index("function renderLocation")]
+    assert 'usable = info && info.state === "available"' in body
+    assert "if (usable) el.addEventListener(\"click\", () => sendCommand(action, info));" in body
+    # Horn and flash are not commands this cockpit sends.
+    assert '"horn", "Horn & Flash", "Not enabled", null, null, notExposed' in body

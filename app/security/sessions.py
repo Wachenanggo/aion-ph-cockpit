@@ -62,6 +62,8 @@ class AppSession:
     capabilities: Any = None               # gac_connect.Capabilities
     capability_ranges: dict[str, tuple[int, ...]] = field(default_factory=dict)
     capability_source: str = "unavailable"  # vehicle_list | unavailable
+    capability_raw: dict | None = None     # the car's capability reply as read, for the probe only
+    alerts_cache: tuple[float, list] | None = None   # (read at, sanitized alerts)
     last_status: Any = None
     last_status_at: float | None = None    # wall clock of the last successful live read
     last_position: dict | None = None

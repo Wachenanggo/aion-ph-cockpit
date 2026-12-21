@@ -186,6 +186,8 @@ class FakeClient:
         self.capabilities = load_fixture("ut_capabilities.json")
         self.report = copy.deepcopy(SAMPLE_REPORT)
         self.status_error: Exception | None = None
+        self.alarms: Any = {"list": []}
+        self.alarms_error: Exception | None = None
         self.poll_result: Any = PushResult(True, "0000", None, {})
         FakeClient.instances.append(self)
 
@@ -223,6 +225,12 @@ class FakeClient:
     async def get_control_capabilities(self, vin: str) -> dict:
         self.calls.append(("get_control_capabilities", vin))
         return self.capabilities
+
+    async def get_alarms(self, vin: str, *, page: int = 1, page_size: int = 20) -> dict:
+        self.calls.append(("get_alarms", vin))
+        if self.alarms_error:
+            raise self.alarms_error
+        return self.alarms
 
     async def get_status(self, vin: str) -> VehicleStatus:
         self.calls.append(("get_status", vin))

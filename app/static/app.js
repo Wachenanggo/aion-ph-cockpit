@@ -21,7 +21,7 @@
   const RANGE_MIN_POINTS = 2;
 
   const state = {
-    csrf: null, session: null, status: null, caps: null, diag: null, vehicle: null,
+    csrf: null, session: null, status: null, caps: null, diag: null, vehicle: null, alerts: null, raw: null,
     temp: 24.0, tempTouched: false, tempRange: [18, 32],
     timer: null, clock: null, busy: false, cmdTimer: null, cmdBoxTimer: null,
     rangeMode: "WLTP", chartMetric: "range_km", revealCoords: false, wired: false, booted: false,
@@ -33,7 +33,7 @@
    * ================================================================== */
   const THEME_KEY = "aion-ph-theme";
   function storedTheme() {
-    try { return window.localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; }
+    try { return window.localStorage.getItem(THEME_KEY) || "dark"; } catch (e) { return "dark"; }
   }
   function effectiveTheme(choice) {
     if (choice === "light" || choice === "dark") return choice;
@@ -381,6 +381,7 @@
     } catch (e) { /* not fatal */ }
     await loadCaps();
     await refresh(true);
+    loadAlerts();
     startTimers();
   }
 
@@ -423,7 +424,10 @@
     state.timer = null; state.clock = null;
   }
   function relabelSync() {
-    if (state.status) $("header-sync").textContent = ago(state.status.fetched_at) || "—";
+    if (state.status) {
+      $("header-sync").textContent = ago(state.status.fetched_at) || "—";
+      $("loc-updated").textContent = "Read " + (ago(state.status.fetched_at) || "—");
+    }
     if (state.diag) renderDiagRows(state.diag);
   }
 
@@ -431,76 +435,75 @@
    * 3. Rendering: the dashboard, from the server's normalised payload
    * ================================================================== */
   function renderStatus(st) {
-    const b = st.battery, c = st.charging, body = st.body, cl = st.climate;
+    const b = st.battery, c = st.charging, cl = st.climate;
 
     // Hero: state of charge ring. The arc is driven by an SVG attribute, not inline CSS.
     const C = 2 * Math.PI * 52;
     const hasSoc = typeof b.soc_percent === "number";
-    $("soc-arc").setAttribute("stroke-dashoffset", String(hasSoc ? C * (1 - Math.max(0, Math.min(100, b.soc_percent)) / 100) : C));
+    const soc = hasSoc ? Math.max(0, Math.min(100, b.soc_percent)) : 0;
+    $("soc-arc").setAttribute("stroke-dashoffset", String(C * (1 - soc / 100)));
     $("soc-label").parentElement.classList.toggle("unknown", !hasSoc);
     $("soc").textContent = hasSoc ? Math.round(b.soc_percent) + "%" : "—";
-    $("soc-bar-fill").setAttribute("width", String(hasSoc ? Math.max(0, Math.min(100, b.soc_percent)) : 0));
+    $("soc-bar-fill").setAttribute("width", String(soc));
     put($("hero-range"), typeof st.range.reported_km === "number" ? String(Math.round(st.range.reported_km)) : null);
     put($("metric-aux"), num(b.aux_voltage_v, "V", 1));
     put($("metric-ambient"), num(cl.outside_temp_c, "°C", 1));
     put($("metric-btemp"), num(b.battery_temp_c, "°C", 1));
     put($("metric-odo"), typeof b.odometer_km === "number" ? Math.round(b.odometer_km).toLocaleString() + " km" : null);
     const online = st.online;
-    const vehicleText = online === true ? "Car online" : online === false ? "Car asleep / offline" : "Car status unknown";
+    const vehicleText = online === true ? "Online" : online === false ? "Asleep / offline" : "Status unknown";
     setPill($("vehicle-online"), vehicleText, online === true ? "ok" : online === false ? "warn" : null);
     $("header-sync").textContent = ago(st.fetched_at) || "—";
 
     renderRange(st);
-
-    // Charging (monitor only)
-    const chargeText = c.state ? (CHARGE_TEXT[c.state] || c.state) : null;
-    setPill($("charge-pill"), chargeText || "Unavailable", c.state === "charging" ? "ok" : c.plugged_in ? "accent" : null);
-    put($("charge-power"), num(c.power_kw, "kW", 1));
-    put($("charge-voltage"), num(c.voltage_v, "V", 0));
-    put($("charge-current"), num(c.current_a, "A", 1));
-    put($("charge-type"), "Not reported");
-    $("charge-type").classList.add("na");
-    put($("charge-eta"), minutesText(c.estimated_minutes_remaining));
-    put($("charge-connector"), yn(c.connector_locked, "Locked", "Unlocked"));
-    put($("charge-mode"), MODE_TEXT[c.mode] || null);
+    renderCharging(st);
 
     // Battery. SOH is never estimated: GAC does not report it.
+    const chargeText = c.state ? (CHARGE_TEXT[c.state] || c.state) : null;
     kvRows($("kv-battery"), [
       ["State of charge", num(b.soc_percent, "%")],
-      ["Traction battery temperature", num(b.battery_temp_c, "°C", 1)],
+      ["Traction battery", num(b.battery_temp_c, "°C", 1)],
       ["Battery health (SOH)", "Not reported"],
       ["12 V battery", num(b.aux_voltage_v, "V", 1)],
-      ["Charging status", chargeText],
-      ["Battery conditioning", yn(b.conditioning_on, "On", "Off")],
+      ["Charging", chargeText],
+      ["Conditioning", yn(b.conditioning_on, "On", "Off")],
     ]);
 
-    // Tyres: GAC numbers the sensors 1–4 but does not confirm which corner is which, so no corner names.
+    // Tyres: sensors 1–4 are GAC's numbering; which wheel is which is not confirmed, so no corner names.
     const tyres = st.tyres;
     setPill($("tpms-status"),
-      tyres.supported === "unsupported" ? "Not supported" : tyres.items.length ? "Readings" : "No readings",
+      tyres.supported === "unsupported" ? "Not supported" : tyres.items.length ? "Reading" : "No readings",
       tyres.items.length ? "ok" : null);
     renderTyres(tyres);
 
     // Trips: the car's consumption figure plus what this session's own readings measured.
     const sum = (st.history && st.history.summary) || {};
     put($("trip-consumption"), num(st.trips.trip_consumption_kwh_100km, "kWh/100 km", 1));
-    put($("eff-avg"), num(st.trips.trip_consumption_kwh_100km, "kWh/100 km", 1));
     put($("trip-distance"), num(sum.distance_km, "km", 1));
     put($("trip-soc"), typeof sum.soc_change_percent === "number"
       ? (sum.soc_change_percent > 0 ? "+" : "") + sum.soc_change_percent.toFixed(1) + " %" : null);
 
     renderHistory(c.observed_sessions || []);
     renderCoverage(st);
-
-    // Climate
     renderClimate(st);
-
-    // Access
+    renderAir(st);
     renderAccess(st);
-
-    // Location
     renderLocation(st);
+  }
 
+  function renderCharging(st) {
+    const c = st.charging;
+    const chargeText = c.state ? (CHARGE_TEXT[c.state] || c.state) : null;
+    setPill($("charge-pill"), chargeText || "Unavailable", c.state === "charging" ? "ok" : c.plugged_in ? "accent" : null);
+    put($("charge-power"), num(c.power_kw, "kW", 1));
+    put($("charge-voltage"), num(c.voltage_v, "V", 0));
+    put($("charge-current"), num(c.current_a, "A", 1));
+    put($("charge-eta"), minutesText(c.estimated_minutes_remaining));
+    put($("charge-connector"), yn(c.connector_locked, "Locked", "Unlocked"));
+    put($("charge-mode"), MODE_TEXT[c.mode] || null);
+    // GAC does not say AC or DC, so neither half of the switch is lit.
+    $("ct-ac").classList.remove("on");
+    $("ct-dc").classList.remove("on");
   }
 
   const CHART_METRICS = {
@@ -514,12 +517,9 @@
     put($("range-big"), typeof km === "number" ? String(Math.round(km)) : null);
     const readTime = ago(st.fetched_at);
     $("range-source").textContent = typeof km === "number"
-      ? "Reported by the car" + (readTime ? " · read " + readTime : "")
-      : "The car did not report a range in this reading.";
+      ? "car reported" + (readTime ? ", " + readTime : "") : "not in this reading";
     const full = st.range.projected_full || {};
     put($("range-full"), typeof full.km === "number" ? "≈ " + full.km + " km" : null);
-    const sum = (st.history && st.history.summary) || {};
-    put($("range-distance"), num(sum.distance_km, "km", 1));
     drawChart(st.history.points || []);
   }
 
@@ -537,8 +537,7 @@
       empty.classList.remove("hidden");
       empty.textContent = "Insufficient history · " + values.length + " of " + RANGE_MIN_POINTS + " readings";
       ["chart-max", "chart-min", "chart-start", "chart-end"].forEach((id) => { $(id).textContent = ""; });
-      $("range-chart-note").textContent =
-        "Needs two or more live readings with this value. The car's earlier history is not exposed by GAC.";
+      $("range-chart-note").textContent = "Builds from live readings while you're signed in. GAC does not expose older history.";
       return;
     }
     empty.classList.add("hidden");
@@ -563,8 +562,7 @@
     $("chart-min").textContent = (lo + pad).toFixed(meta.digits);
     $("chart-start").textContent = clockShort(t0);
     $("chart-end").textContent = clockShort(t1);
-    $("range-chart-note").textContent = `${meta.label} (${meta.unit}), ${values.length} live readings this session. ` +
-      "Kept only while you are signed in.";
+    $("range-chart-note").textContent = `${meta.label} (${meta.unit}), ${values.length} live readings this session.`;
   }
 
   function setChartMetric(metric) {
@@ -588,67 +586,60 @@
   }
 
   function renderTyres(tyres) {
-    const grid = $("kv-tyres");
-    if (tyres.items.length) {
-      // GAC numbers the sensors but does not confirm which corner is which, so no corner names.
-      grid.replaceChildren(...tyres.items.map((t) => {
-        const d = document.createElement("div");
-        d.className = "tyre";
-        const label = document.createElement("span");
-        label.textContent = "Sensor " + t.position;
-        const val = document.createElement("b");
-        put(val, num(typeof t.pressure_kpa === "number" ? t.pressure_kpa / 100 : null, "bar", 1));
-        const temp = document.createElement("span");
-        temp.textContent = num(t.temperature_c, "°C", 0) || "Temperature unavailable";
-        d.append(label, val, temp);
-        return d;
-      }));
-      return;
-    }
-    const box = document.createElement("div");
-    box.className = "tyre-empty";
-    box.appendChild(icon("tyre"));
-    const p = document.createElement("span");
-    p.textContent = tyres.supported === "unsupported"
+    // Tiles keep GAC's sensor numbers; the car does not confirm which corner each one is.
+    const byPos = {};
+    tyres.items.forEach((t) => { byPos[t.position] = t; });
+    [1, 2, 3, 4].forEach((n) => {
+      const tile = $("tyre-" + n);
+      const t = byPos[n];
+      const label = document.createElement("b");
+      label.textContent = "Sensor " + n;
+      const p = document.createElement("span");
+      const temp = document.createElement("span");
+      if (t) {
+        put(p, num(typeof t.pressure_kpa === "number" ? t.pressure_kpa * 0.145038 : null, "psi", 1));
+        put(temp, num(t.temperature_c, "°C", 0));
+      } else {
+        put(p, null); temp.textContent = "";
+      }
+      tile.classList.toggle("ok", Boolean(t && typeof t.pressure_kpa === "number"));
+      tile.replaceChildren(label, p, temp);
+    });
+    $("kv-tyres").textContent = tyres.supported === "unsupported"
       ? "This model does not report tyre pressure to GAC."
-      : "No tyre readings in the latest report.";
-    box.appendChild(p);
-    grid.replaceChildren(box);
+      : tyres.items.length ? "Sensor numbers are GAC's; which wheel is which is not confirmed."
+        : "No tyre readings in the latest report.";
   }
 
   function renderHistory(sessions) {
-    const body = $("history-body");
+    const list = $("history-body");
     if (!sessions.length) {
-      const tr = document.createElement("tr");
-      const td = document.createElement("td");
-      td.colSpan = 6; td.className = "empty";
-      td.textContent = "No charging seen yet. Sessions appear here when the car reports charging while this cockpit is open.";
-      tr.appendChild(td);
-      body.replaceChildren(tr);
+      const li = document.createElement("li");
+      li.className = "empty";
+      li.textContent = "No charging seen yet. Sessions appear here when the car reports charging while this cockpit is open.";
+      list.replaceChildren(li);
       return;
     }
-    body.replaceChildren(...sessions.map((s) => {
-      const tr = document.createElement("tr");
-      const cell = (text) => {
-        const td = document.createElement("td");
-        put(td, text);
-        tr.appendChild(td);
-        return td;
-      };
-      cell(new Date(s.started_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }));
-      cell("Not reported").classList.add("na");   // AC/DC is not reported by GAC
-      cell("Not reported").classList.add("na");   // nor is energy delivered
+    list.replaceChildren(...sessions.slice(0, 5).map((s) => {
+      const li = document.createElement("li");
+      const when = document.createElement("span");
+      when.textContent = new Date(s.started_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" });
+      const socs = document.createElement("span");
+      socs.className = "soc";
       const a = typeof s.start_soc_percent === "number" ? Math.round(s.start_soc_percent) + "%" : "?";
       const z = typeof s.end_soc_percent === "number" ? Math.round(s.end_soc_percent) + "%" : "?";
-      cell(a + " → " + z);
-      cell(num(s.peak_power_kw, "kW", 1));
-      cell(s.ongoing ? "Charging" : s.ended_at ? "Ended" : "Unknown");
-      return tr;
+      socs.textContent = a + " → " + z;
+      const tag = document.createElement("span");
+      tag.className = "tag";
+      tag.textContent = s.ongoing ? "Now" : num(s.peak_power_kw, "kW", 1) || "Ended";
+      li.append(icon("check"), when, socs, tag);
+      return li;
     }));
   }
 
   function renderCoverage(st) {
     const has = (v) => v !== null && v !== undefined;
+    const alerts = state.alerts;
     const rows = [
       ["Battery SOC", has(st.battery.soc_percent)],
       ["Reported range", has(st.range.reported_km)],
@@ -656,16 +647,16 @@
       ["Battery temperature", has(st.battery.battery_temp_c)],
       ["12 V battery", has(st.battery.aux_voltage_v)],
       ["Cabin temperature", has(st.climate.cabin_temp_c)],
+      ["Air quality PM2.5", has(st.climate.pm25)],
+      ["Recirculation", has(st.climate.recirculation)],
       ["Tyre pressure", st.tyres.items.length > 0],
       ["Location", st.location.available],
       ["Car consumption", has(st.trips.trip_consumption_kwh_100km)],
+      ["Alerts", Boolean(alerts && alerts.available)],
       ["Battery health (SOH)", false],
       ["Trip A / B, energy, regen", false],
-      ["Charge log, AC / DC type", false],
-      ["Target SOC, charge current", false],
-      ["Horn, flash, tailgate, sunroof", false],
-      ["Recirculation, defog", false],
-      ["Alerts, service schedule", false],
+      ["AC / DC type, target SOC", false],
+      ["Service schedule", false],
     ];
     $("coverage").replaceChildren(...rows.map(([label, ok]) => {
       const li = document.createElement("li");
@@ -679,6 +670,12 @@
     }));
   }
 
+  function modeTile(id, text, on) {
+    const tile = $(id);
+    tile.classList.toggle("on", on === true);
+    tile.querySelector("small").textContent = text;
+  }
+
   function renderClimate(st) {
     const cl = st.climate;
     const supported = cl.supported !== "unsupported";
@@ -687,50 +684,94 @@
     put($("cl-cabin"), num(cl.cabin_temp_c, "°C", 1));
     put($("cl-target"), num(cl.target_temp_c, "°C", 1));
     put($("cl-outside"), num(cl.outside_temp_c, "°C", 1));
+    put($("cl-fan"), num(cl.fan_strength));
     if (cl.target_temp_c !== null && cl.target_temp_c !== undefined && !state.tempTouched) state.temp = cl.target_temp_c;
     $("temp-value").textContent = state.temp.toFixed(1) + " °C";
-    // Show only what the car reported; one row says the rest is unavailable instead of four empty rows.
-    const climateRows = [
-      ["A/C", yn(cl.ac_on, "On", "Off")],
-      ["Auto", yn(cl.auto, "On", "Off")],
-      ["Fan strength", num(cl.fan_strength)],
-      ["Air quality PM2.5", num(cl.pm25, "µg/m³", 0)],
-    ];
-    const reported = climateRows.filter(([, v]) => v !== null);
-    const missing = climateRows.filter(([, v]) => v === null).map(([k]) => k);
-    if (missing.length) reported.push([missing.join(", "), null]);
-    kvRows($("kv-climate"), supported ? reported : [["Climate", "Not supported by this vehicle"]]);
+    $("cl-mode").textContent = cl.auto === true ? "Auto" : cl.auto === false ? "Manual" : "Mode —";
+    modeTile("mt-recirc", cl.recirculation === "recirculate" ? "On" : cl.recirculation === "fresh" ? "Fresh air" : "Not reported",
+      cl.recirculation === "recirculate");
+    modeTile("mt-auto", yn(cl.auto, "On", "Off") || "Not reported", cl.auto);
+    $("mt-recirc").classList.toggle("off", !cl.recirculation);
+    $("mt-auto").classList.toggle("off", cl.auto === null || cl.auto === undefined);
+    // The A/C button sends a command only when the vehicle lists remote climate as available.
+    const acts = (state.caps && state.caps.actions) || {};
+    const want = cl.ac_on === true ? "climate_off" : "climate_on";
+    const info = acts[want];
+    const btn = $("ac-toggle");
+    btn.classList.toggle("on", cl.ac_on === true);
+    $("ac-label").textContent = cl.ac_on === true ? "A/C On" : cl.ac_on === false ? "A/C Off" : "A/C";
+    btn.disabled = !(info && info.state === "available");
+    btn.title = info ? (info.state === "available" ? info.label : info.reason) : "Capability list unavailable.";
+  }
+
+  // PM2.5 bands (µg/m³): the colour scale the car's own screen uses.
+  const AQ_BANDS = [[12, "Good", "ok"], [35, "Moderate", "warn"], [55, "Unhealthy", "bad"], [150, "Poor", "bad"], [Infinity, "Very poor", "bad"]];
+  function renderAir(st) {
+    const cl = st.climate;
+    const v = cl.pm25;
+    const marker = $("aq-marker");
+    if (typeof v === "number") {
+      $("aq-value").textContent = Math.round(v) + " µg/m³";
+      $("aq-value").classList.remove("na");
+      const idx = AQ_BANDS.findIndex(([max]) => v <= max);
+      const [, name, kind] = AQ_BANDS[idx];
+      setPill($("aq-cat"), name, kind);
+      const lo = idx === 0 ? 0 : AQ_BANDS[idx - 1][0];
+      const hi = idx === AQ_BANDS.length - 1 ? 300 : AQ_BANDS[idx][0];
+      const frac = Math.max(0, Math.min(1, (v - lo) / (hi - lo)));
+      marker.setAttribute("cx", String(Math.round(idx * 60 + frac * 60)));
+      marker.classList.remove("hidden");
+    } else {
+      put($("aq-value"), null);
+      setPill($("aq-cat"), "Not reported", null);
+      marker.classList.add("hidden");
+    }
+    put($("aq-circ"), cl.recirculation === "recirculate" ? "Recirculating" : cl.recirculation === "fresh" ? "Fresh air" : null);
+    put($("aq-cabin"), num(cl.cabin_temp_c, "°C", 1));
   }
 
   function renderAccess(st) {
     const body = st.body;
-    // feature(icon, label, text, ok, exposed): exposed=false means GAC does not expose the feature at all.
-    // feature(icon, label, text, ok, exposed): ok=false with a value means "needs attention" (open, unlocked).
-    const feature = (iconName, label, text, ok, exposed = true) => {
-      const f = document.createElement("div");
-      f.className = "feature" + (!exposed ? " off" : ok ? " ok" : text !== null ? " alert" : "");
-      const svgEl = icon(iconName);
+    const acts = (state.caps && state.caps.actions) || {};
+    // tile(icon, label, text, kind, action): a tile is a button only when its action is available.
+    const tile = (iconName, label, text, kind, action, reason) => {
+      const info = action && acts[action];
+      const usable = info && info.state === "available";
+      const el = document.createElement(action || reason ? "button" : "div");
+      el.className = "acc" + (kind === "warn" ? " warn" : kind === "ok" ? " state-ok" : "");
+      if (el.tagName === "BUTTON") {
+        el.type = "button";
+        el.disabled = !usable;
+        el.title = usable ? info.label : (info ? info.reason : reason || "Capability list unavailable.");
+        if (usable) el.addEventListener("click", () => sendCommand(action, info));
+      }
       const name = document.createElement("span");
       name.textContent = label;
       const small = document.createElement("small");
-      small.textContent = !exposed ? "Not exposed" : text === null ? "Unavailable" : text;
-      f.append(svgEl, name, small);
-      return f;
+      small.textContent = text === null ? "Unavailable" : text;
+      el.append(icon(iconName), name, small);
+      return el;
     };
+    const locked = body.locked;
     const doorsOpen = Object.values(body.doors).filter((v) => v === true).length;
     const winsOpen = Object.values(body.windows).filter((v) => v === true).length;
+    const notExposed = "GAC does not list this as a remote command for this car.";
     $("feature-grid").replaceChildren(
-      feature("lock", "Lock", yn(body.locked, "Locked", "Unlocked"), body.locked === true),
-      feature("car", "Doors", body.doors_open === null ? null : body.doors_open ? doorsOpen + " open" : "All closed", body.doors_open === false),
-      feature("window", "Windows", body.windows_open === null ? null : body.windows_open ? winsOpen + " open" : "All closed", body.windows_open === false),
-      feature("tailgate", "Tailgate", yn(body.tailgate_open, "Open", "Closed"), body.tailgate_open === false),
-      feature("sunroof", "Sunroof", body.sunroof_supported === "unsupported" ? null : yn(body.sunroof_open, "Open", "Closed"), body.sunroof_open === false),
-      feature("lights", "Lights", yn(body.lights_on, "On", "Off"), body.lights_on === false),
-      feature("car", "Bonnet", yn(body.hood_open, "Open", "Closed"), body.hood_open === false),
-      feature("horn", "Horn", null, false, false),
+      tile("lock", "Lock", yn(locked, "Locked", "Unlocked"), locked === true ? "ok" : null, "lock"),
+      tile("unlock", "Unlock", locked === false ? "Unlocked" : "Tap to unlock", locked === false ? "warn" : null, "unlock"),
+      tile("window", "Windows", body.windows_open === null ? null : body.windows_open ? winsOpen + " open" : "All closed",
+        body.windows_open ? "warn" : body.windows_open === false ? "ok" : null, body.windows_open ? "windows_close" : "windows_open"),
+      tile("car", "Doors", body.doors_open === null ? null : body.doors_open ? doorsOpen + " open" : "All closed",
+        body.doors_open ? "warn" : body.doors_open === false ? "ok" : null),
+      tile("tailgate", "Tailgate", yn(body.tailgate_open, "Open", "Closed"), body.tailgate_open ? "warn" : null),
+      tile("sunroof", "Sunroof", body.sunroof_supported === "unsupported" ? "Not fitted" : yn(body.sunroof_open, "Open", "Closed"),
+        body.sunroof_open ? "warn" : null),
+      tile("lights", "Lights", yn(body.headlights_on !== null && body.headlights_on !== undefined ? body.headlights_on : body.lights_on, "On", "Off"),
+        null, null, null),
+      tile("horn", "Horn & Flash", "Not enabled", null, null, notExposed),
     );
-    setPill($("lock-pill"), yn(body.locked, "Locked", "Unlocked") || "Lock unknown",
-      body.locked === true ? "ok" : body.locked === false ? "warn" : null);
+    setPill($("lock-pill"), yn(locked, "Locked", "Unlocked") || "Lock unknown",
+      locked === true ? "ok" : locked === false ? "warn" : null);
   }
 
   function renderLocation(st) {
@@ -739,22 +780,20 @@
     reveal.disabled = !loc.available;
     reveal.setAttribute("aria-expanded", String(state.revealCoords && loc.available));
     reveal.textContent = state.revealCoords && loc.available ? "Hide coordinates" : "Show coordinates";
-    $("loc-summary").textContent = loc.available
-      ? "Position reported" + (ago(st.fetched_at) ? " · read " + ago(st.fetched_at) : "") + "."
-      : "The car did not report a position.";
+    $("map-pin").classList.toggle("hidden", !loc.available);
+    $("loc-summary").textContent = loc.available ? "Position reported (hidden)" : "The car did not report a position.";
+    $("loc-updated").textContent = "Read " + (ago(st.fetched_at) || "—");
     const rows = [];
     if (loc.available && state.revealCoords) {
       rows.push(["Latitude", loc.latitude.toFixed(5)]);
       rows.push(["Longitude", loc.longitude.toFixed(5)]);
-    } else {
-      rows.push(["Coordinates", loc.available ? "Hidden for privacy" : null]);
     }
     kvRows($("kv-location"), rows);
     $("location").querySelectorAll("p.map-links").forEach((n) => n.remove());
     if (loc.available && state.revealCoords) {
       const q = loc.latitude.toFixed(5) + "," + loc.longitude.toFixed(5);
       const links = document.createElement("p");
-      links.className = "note map-links";
+      links.className = "micro map-links";
       const a = document.createElement("a");
       a.href = "https://maps.google.com/?q=" + encodeURIComponent(q);
       a.target = "_blank"; a.rel = "noopener noreferrer"; a.textContent = "Open in Google Maps";
@@ -776,6 +815,8 @@
     $("term-live").classList.toggle("on", Boolean(healthy));
     setPill($("diag-pill"), healthy ? "Healthy" : d.signed_in ? "Check connection" : "Signed out",
       healthy ? "ok" : d.signed_in ? "warn" : null);
+    $("dt-system").classList.toggle("ok", Boolean(healthy));
+    $("diag-status").textContent = healthy ? "All good" : d.last_error ? "Last read failed" : d.signed_in ? "Waiting" : "Signed out";
     kvRows($("kv-conn"), [
       ["GAC account", d.signed_in ? "Signed in" : "Signed out"],
       ["API session", apiStatus],
@@ -789,6 +830,23 @@
   function renderDiag(d) {
     state.diag = d;
     renderDiagRows(d);
+  }
+
+  // The car's alert list, read at most every five minutes by the server.
+  async function loadAlerts() {
+    try { state.alerts = await api("/api/vehicle/alerts"); }
+    catch (e) { state.alerts = { available: false, items: [], reason: e.message }; }
+    renderAlerts(state.alerts);
+    return state.alerts;
+  }
+  function renderAlerts(a) {
+    const n = a.items.length;
+    $("alerts-count").textContent = a.available ? (n ? n + " Alert" + (n > 1 ? "s" : "") : "No alerts") : "Alerts";
+    $("alerts-sub").textContent = a.available ? (n ? "Tap to read in the terminal" : "Car reports none") : "Not available";
+    $("dt-alerts").classList.toggle("has", n > 0);
+    $("bell-dot").classList.toggle("hidden", n === 0);
+    $("btn-bell").setAttribute("aria-label", n ? n + " alerts" : "Alerts");
+    if (state.status) renderCoverage(state.status);
   }
 
   /* ==================================================================
@@ -808,7 +866,6 @@
     if (state.wired) return;
     state.wired = true;
 
-    // Highlight the last section whose top has reached the header line (or the page end).
     const updateActiveNav = () => {
       let current = NAV_SECTIONS[0];
       const nearEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
@@ -844,6 +901,7 @@
         setConn(c.kind, c.text, c.level);
         renderDiag(r.diagnostics);
         await loadCaps();
+        loadAlerts();
       } catch (e) {
         toast(e.message);
         setConn("bad", "GAC unreachable", 0);
@@ -887,11 +945,25 @@
       state.temp = Math.min(state.tempRange[1], state.temp + 0.5);
       $("temp-value").textContent = state.temp.toFixed(1) + " °C";
     });
+    $("ac-toggle").addEventListener("click", () => {
+      const on = state.status && state.status.climate.ac_on === true;
+      const action = on ? "climate_off" : "climate_on";
+      const info = state.caps && state.caps.actions && state.caps.actions[action];
+      if (!info || info.state !== "available") return;
+      sendCommand(action, info, on ? undefined : climateParams());
+    });
+    // Panel shortcuts that open the probe terminal with a command already typed.
+    document.querySelectorAll("[data-probe]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        $("terminal").scrollIntoView({ behavior: "smooth", block: "start" });
+        runCommand(btn.dataset.probe);
+      });
+    });
 
     wireTerminal();
     $("btn-logout").addEventListener("click", async () => {
       try { await api("/api/auth/logout", { method: "POST", body: {} }); } catch (e) { /* ignore */ }
-      stopTimers(); state.session = null; state.status = null; state.caps = null;
+      stopTimers(); state.session = null; state.status = null; state.caps = null; state.alerts = null; state.raw = null;
       boot();
     });
   }
@@ -908,6 +980,7 @@
       const r = await api("/api/vehicles");
       renderVehicles(r.vehicles);
       stopTimers();
+      state.raw = null; state.alerts = null;
       show("view-vehicles");
     } catch (e) { toast(e.message); }
   }
@@ -926,7 +999,7 @@
   });
 
   /* ==================================================================
-   * Controls: capability-driven. Only actions the server lists as available get a button.
+   * 5. Controls: capability-driven. Only actions the server lists as available get a button.
    * ================================================================== */
   function addNote(el, text) {
     const p = document.createElement("p");
@@ -945,6 +1018,9 @@
     container.appendChild(b);
     return null;
   }
+  function climateParams() {
+    return { temperature: state.temp, minutes: parseInt($("climate-minutes").value, 10) };
+  }
 
   function renderControls() {
     const climate = $("climate-buttons"), body = $("body-buttons");
@@ -952,10 +1028,8 @@
     body.replaceChildren();
     const ranges = (state.caps && state.caps.ranges) || {};
     const speeds = ranges.fan_speeds || [];
-    const climateParams = () => ({ temperature: state.temp, minutes: parseInt($("climate-minutes").value, 10) });
     const reasons = [];
-    [["climate_on", "Start A/C (Auto)", climateParams], ["climate_off", "Stop A/C"],
-     ["climate_temperature", "Apply temperature", () => ({ temperature: state.temp })],
+    [["climate_temperature", "Apply temperature", () => ({ temperature: state.temp })],
      ["climate_fan", "Start with fan speed", () => Object.assign(climateParams(), { fan_speed: parseInt($("fan-speed").value, 10) })]]
       .forEach(([a, t, p]) => { const r = cmdButton(climate, a, t, p); if (r) reasons.push(r); });
     $("fan-speed").replaceChildren(...speeds.map((s) => {
@@ -963,14 +1037,10 @@
       o.value = String(s); o.textContent = String(s);
       return o;
     }));
-    const hasFan = speeds.length > 0;
-    $("fan-speed").closest("div").classList.toggle("hidden", !hasFan);
+    $("fan-label").classList.toggle("hidden", speeds.length === 0);
     if (!climate.children.length) addNote(climate, reasons[0] || "Remote climate is not available for this vehicle.");
-    const bodyReasons = [];
-    [["lock", "Lock doors"], ["unlock", "Unlock doors"], ["windows_close", "Close windows"], ["windows_open", "Open windows"]]
-      .forEach(([a, t]) => { const r = cmdButton(body, a, t); if (r) bodyReasons.push(r); });
-    if (!body.children.length) addNote(body, bodyReasons[0] || "Remote door and window control is not available.");
     state.tempRange = ranges.ac_temperature_range || [18, 32];
+    if (state.status) { renderClimate(state.status); renderAccess(state.status); }
   }
 
   function confirmDialog(info, params) {
@@ -1028,10 +1098,12 @@
   }
 
   /* ==================================================================
-   * 4. API terminal: read-only, allowlisted GET endpoints only.
-   * Typed commands and quick commands both call runCommand(), so they behave identically.
+   * 4. Probe terminal: read-only, allowlisted GET endpoints only.
+   * Typed commands, quick commands and panel shortcuts all call runCommand().
+   * The server already sanitizes the raw report; redact() is a second layer.
    * ================================================================== */
   const SECRET_KEY = /(vin|phone|mobile|token|cookie|secret|password|authorization|latitude|longitude|gps|coordinate|address|location)/i;
+  const ARG_RE = /^[a-z0-9_.-]{1,40}$/i;
   const terminalHistory = [];
   let historyIndex = -1;
 
@@ -1081,23 +1153,29 @@
     pre.textContent = JSON.stringify(value, null, 2);
     out(pre);
   }
+  const HELP = [
+    ["help", "Show this command list"],
+    ["status", "Vehicle status summary"],
+    ["status --raw", "Normalised status as JSON"],
+    ["raw", "The car's whole report, sanitized"],
+    ["raw <accessor>", "One part of it, e.g. raw ev"],
+    ["keys", "Accessors and the fields each holds"],
+    ["find <text>", "Search the report, e.g. find trip"],
+    ["charging", "State, power, voltage, current"],
+    ["battery", "SOC, temperatures, 12 V, odometer"],
+    ["climate", "Temperatures, A/C, fan, air"],
+    ["tyres", "Tyre sensor readings"],
+    ["alerts", "The car's alert list"],
+    ["capabilities", "Remote actions and their state"],
+    ["capabilities --raw", "The vehicle's own capability list"],
+    ["diagnostics", "Connection health and last sync"],
+    ["export", "Download a sanitized probe report"],
+    ["clear", "Clear terminal output"],
+  ];
   function helpOut() {
-    const rows = [
-      ["help", "Show this command list"],
-      ["status", "Read vehicle status (cached when recent)"],
-      ["status --raw", "Read status and print sanitized JSON"],
-      ["capabilities", "Read the vehicle capability list"],
-      ["charging", "Charging state, power, voltage, current"],
-      ["battery", "State of charge, temperatures, 12 V, odometer"],
-      ["climate", "Cabin, target, outside temperature and A/C"],
-      ["tyres", "Tyre sensor readings, if the car reports them"],
-      ["diagnostics", "Connection health and last sync"],
-      ["export", "Download a sanitized probe report"],
-      ["clear", "Clear terminal output"],
-    ];
     const dl = document.createElement("dl");
     dl.className = "term-help";
-    rows.forEach(([c, d]) => {
+    HELP.forEach(([c, d]) => {
       const wrap = document.createElement("div");
       const dt = document.createElement("dt"); dt.textContent = c;
       const dd = document.createElement("dd"); dd.textContent = d;
@@ -1105,10 +1183,7 @@
       dl.appendChild(wrap);
     });
     out(dl);
-    const note = document.createElement("p");
-    note.className = "term-line term-muted";
-    note.textContent = "Commands are allowlisted GET requests. No shell, no URLs, no login, no vehicle controls.";
-    out(note);
+    line("Allowlisted GET requests only. No shell, no URLs, no login, no vehicle controls.", "term-muted");
   }
 
   const READ_FIELDS = {
@@ -1119,8 +1194,8 @@
       ["Current", (s) => num(s.charging.current_a, "A", 1)],
       ["Time remaining", (s) => minutesText(s.charging.estimated_minutes_remaining)],
       ["Plugged in", (s) => yn(s.charging.plugged_in, "yes", "no")],
+      ["Schedule mode", (s) => MODE_TEXT[s.charging.mode] || null],
       ["Charge type (AC/DC)", () => null],
-      ["Charge history", () => null],
     ],
     battery: [
       ["State of charge", (s) => num(s.battery.soc_percent, "%")],
@@ -1137,75 +1212,153 @@
       ["Target", (s) => num(s.climate.target_temp_c, "°C", 1)],
       ["Outside", (s) => num(s.climate.outside_temp_c, "°C", 1)],
       ["A/C", (s) => yn(s.climate.ac_on, "on", "off")],
+      ["Auto", (s) => yn(s.climate.auto, "on", "off")],
       ["Fan strength", (s) => num(s.climate.fan_strength)],
       ["PM2.5", (s) => num(s.climate.pm25, "µg/m³", 0)],
-      ["Recirculation", () => null],
-      ["Defogging", () => null],
+      ["Air circulation", (s) => s.climate.recirculation],
+      ["Blowing mode code", (s) => s.climate.blowing_mode_code],
     ],
-    tyres: null,
   };
+
+  async function getRaw() {
+    state.raw = await api("/api/vehicle/raw");
+    return state.raw;
+  }
+
+  // Walks the sanitized report and returns [path, value] pairs whose key or value contains needle.
+  function findIn(value, needle, path, hits) {
+    if (hits.length >= 60) return hits;
+    if (Array.isArray(value)) {
+      value.forEach((v, i) => findIn(v, needle, path + "[" + i + "]", hits));
+    } else if (value && typeof value === "object") {
+      Object.entries(value).forEach(([k, v]) => {
+        const p = path ? path + "." + k : k;
+        if (k.toLowerCase().includes(needle) && (v === null || typeof v !== "object")) hits.push([p, v]);
+        else if (k.toLowerCase().includes(needle)) hits.push([p, Array.isArray(v) ? "[" + v.length + " items]" : "{…}"]);
+        findIn(v, needle, p, hits);
+      });
+    } else if (value !== null && value !== undefined && String(value).toLowerCase().includes(needle)) {
+      if (!hits.some(([p]) => p === path)) hits.push([path, value]);
+    }
+    return hits;
+  }
 
   async function runCommand(raw) {
     const command = String(raw || "").trim();
     if (!command) return;
-    const parts = command.toLowerCase().split(/\s+/);
-    const name = parts[0];
+    const parts = command.split(/\s+/);
+    const name = parts[0].toLowerCase();
     const args = parts.slice(1);
     if (name === "clear" && !args.length) { $("terminal-output").replaceChildren(); return; }
     line("gac-probe@aion-ph:~$ " + command, "term-cmd");
-    if (name === "help" && !args.length) { helpOut(); return; }
-    if (name === "export" && !args.length) { await exportReport(); return; }
-
-    const raw_ = args.includes("--raw");
-    const known = {
-      status: "/api/vehicle/status",
-      charging: "/api/vehicle/status", battery: "/api/vehicle/status",
-      climate: "/api/vehicle/status", tyres: "/api/vehicle/status",
-      capabilities: "/api/vehicle/capabilities", diagnostics: "/api/diagnostics",
-    };
-    const okArgs = name === "status" ? (args.length === 0 || (args.length === 1 && raw_))
-      : args.length === 0;
-    if (!known[name] || !okArgs) {
-      line("Unknown command or arguments. Type help.", "term-err");
+    if (args.length > 1 || (args.length === 1 && !ARG_RE.test(args[0]))) {
+      line("Too many or invalid arguments. Type help.", "term-err");
       return;
     }
-    line("Reading " + name + "…", "term-muted");
+    const arg = args[0] ? args[0].toLowerCase() : null;
     try {
-      const data = await api(known[name]);
-      if (name === "status") {
-        if (raw_) { line("status --raw · sanitized JSON", "term-ok"); jsonOut(redact(data)); return; }
-        summarise("status", data);
-      } else if (name === "capabilities") {
-        line("Capability list read.", "term-ok");
-        jsonOut(redact(data));
-      } else if (name === "diagnostics") {
-        line("Connection diagnostics read.", "term-ok");
-        tableOut([
-          ["GAC account", data.signed_in ? "signed in" : "signed out"],
-          ["API session", data.gac_session.access_token_valid ? "active" : null],
-          ["Last successful sync", ago(data.last_ok_at)],
-          ["Last error", data.last_error],
-          ["Capability list", data.capability_source],
-        ]);
-      } else {
-        summarise(name, data);
+      switch (name) {
+        case "help": if (arg) break; helpOut(); return;
+        case "export": if (arg) break; await exportReport(); return;
+        case "raw": await cmdRaw(arg); return;
+        case "keys": if (arg) break; await cmdKeys(); return;
+        case "find":
+          if (!arg || arg.length < 2) { line("Usage: find <text> (two characters or more).", "term-err"); return; }
+          await cmdFind(arg); return;
+        case "alerts": if (arg) break; await cmdAlerts(); return;
+        case "capabilities":
+          if (arg && arg !== "--raw") break;
+          await cmdCapabilities(arg === "--raw"); return;
+        case "diagnostics": {
+          if (arg) break;
+          const data = await api("/api/diagnostics");
+          line("Connection diagnostics read.", "term-ok");
+          tableOut([
+            ["GAC account", data.signed_in ? "signed in" : "signed out"],
+            ["API session", data.gac_session.access_token_valid ? "active" : null],
+            ["Last successful sync", ago(data.last_ok_at)],
+            ["Last error", data.last_error],
+            ["Capability list", data.capability_source],
+          ]);
+          return;
+        }
+        case "status":
+          if (arg && arg !== "--raw") break;
+          if (arg === "--raw") { line("status --raw · normalised JSON", "term-ok"); jsonOut(redact(await api("/api/vehicle/status"))); return; }
+          summarise("status", await api("/api/vehicle/status")); return;
+        case "charging": case "battery": case "climate": case "tyres":
+          if (arg) break;
+          summarise(name, await api("/api/vehicle/status")); return;
+        default: break;
       }
+      line("Unknown command or arguments. Type help.", "term-err");
     } catch (e) {
       line("Failed: " + e.message, "term-err");
     }
   }
 
+  async function cmdRaw(arg) {
+    line("Reading the car's last report…", "term-muted");
+    const r = await getRaw();
+    const report = r.report || {};
+    if (!arg) {
+      line("raw · " + Object.keys(report).length + " accessors · " + r.note, "term-ok");
+      jsonOut(report);
+      return;
+    }
+    const key = Object.keys(report).find((k) => k.toLowerCase() === arg)
+      || Object.keys(report).find((k) => k.toLowerCase().startsWith(arg));
+    if (!key) { line("No accessor named " + arg + ". Type keys for the list.", "term-err"); return; }
+    line("raw " + key, "term-ok");
+    jsonOut(report[key]);
+  }
+
+  async function cmdKeys() {
+    const r = await getRaw();
+    line("keys · " + r.outline.length + " accessors in the car's report (" + (r.model || "vehicle") + ")", "term-ok");
+    tableOut(r.outline.map((o) => [o.accessor + (o.items > 1 ? " ×" + o.items : ""), o.fields.join(", ") || "(no fields)"]));
+    line("Read one with raw <accessor>. Field names are GAC's own.", "term-muted");
+  }
+
+  async function cmdFind(needle) {
+    const r = state.raw || await getRaw();
+    const hits = findIn(r.report || {}, needle, "", []);
+    if (!hits.length) { line("No key or value contains \"" + needle + "\" in this report.", "term-na"); return; }
+    line("find " + needle + " · " + hits.length + (hits.length >= 60 ? "+" : "") + " matches", "term-ok");
+    tableOut(hits.map(([p, v]) => [p, typeof v === "object" ? JSON.stringify(v) : v]));
+  }
+
+  async function cmdAlerts() {
+    const a = await loadAlerts();
+    if (!a.available) { line("Alert list unavailable: " + (a.reason || "no reply"), "term-na"); return; }
+    if (!a.items.length) { line("The car reports no alerts.", "term-ok"); return; }
+    line(a.items.length + " alerts (newest first)", "term-ok");
+    tableOut(a.items.map((x) => [
+      x.time ? new Date(x.time).toLocaleString() : "time unknown",
+      [x.title, x.message, x.code].filter(Boolean).join(" · "),
+    ]));
+  }
+
+  async function cmdCapabilities(raw) {
+    if (raw) {
+      const c = await api("/api/vehicle/raw/capabilities");
+      if (!c.available) { line("The vehicle's capability list has not been read.", "term-na"); return; }
+      line("capabilities --raw · the vehicle's own list, sanitized", "term-ok");
+      jsonOut(c.capabilities);
+      return;
+    }
+    const c = await api("/api/vehicle/capabilities");
+    line("Remote actions this cockpit offers", "term-ok");
+    tableOut(Object.entries(c.actions || {}).map(([k, v]) => [k, v.state + " · " + v.reason]));
+    line("Features listed by the vehicle", "term-ok");
+    tableOut(Object.entries(c.features || {}).map(([k, v]) => [k, typeof v === "object" ? JSON.stringify(v) : v]));
+  }
+
   function summarise(name, data) {
     const st = data;
     if (name === "tyres") {
-      if (st.tyres.supported === "unsupported") {
-        line("Tyre readings are not reported for this model.", "term-na");
-        return;
-      }
-      if (!st.tyres.items.length) {
-        line("No tyre readings in this response.", "term-na");
-        return;
-      }
+      if (st.tyres.supported === "unsupported") { line("Tyre readings are not reported for this model.", "term-na"); return; }
+      if (!st.tyres.items.length) { line("No tyre readings in this response.", "term-na"); return; }
       tableOut(st.tyres.items.map((t) => [
         "Sensor " + t.position,
         [num(t.pressure_kpa !== null && t.pressure_kpa !== undefined ? t.pressure_kpa * 0.145038 : null, "psi", 1),
@@ -1222,7 +1375,7 @@
           ["Locked", yn(st.body.locked, "yes", "no")],
           ["A/C", yn(st.climate.ac_on, "on", "off")],
           ["Position", st.location.available ? "reported (hidden)" : null],
-          ["Tyre pressure", st.tyres.supported === "unsupported" ? "not reported for this model" : null],
+          ["Tyre pressure", st.tyres.supported === "unsupported" ? "not reported for this model" : st.tyres.items.length ? "reported" : null],
         ]
       : READ_FIELDS[name].map(([k, f]) => [k, f(st)]);
     line(name + " · " + (st.source === "live" ? "live read" : "cached read") +
@@ -1237,6 +1390,9 @@
       results.status = redact(await api("/api/vehicle/status"));
       results.capabilities = redact(await api("/api/vehicle/capabilities"));
       results.diagnostics = redact(await api("/api/diagnostics"));
+      results.raw_report = redact(await getRaw());
+      results.raw_capabilities = redact(await api("/api/vehicle/raw/capabilities"));
+      results.alerts = redact(await loadAlerts());
     } catch (e) {
       line("Export stopped: " + e.message, "term-err");
       return;
@@ -1283,6 +1439,7 @@
     document.querySelectorAll("[data-cmd]").forEach((button) => {
       button.addEventListener("click", () => runCommand(button.dataset.cmd));
     });
+    line("Probe ready. Type help, or try keys then find trip.", "term-muted");
   }
 
   /* ==================================================================

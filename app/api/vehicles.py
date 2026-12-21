@@ -61,6 +61,31 @@ async def capabilities(request: Request) -> dict:
         return await request.app.state.gac.capabilities(s)
 
 
+@router.get("/vehicle/raw")
+async def raw_status(request: Request) -> dict:
+    """Read-only probe: the car's whole status report, sanitized on the server."""
+    s = current_session(request)
+    _api_limit(request, s)
+    async with s.lock:
+        return await request.app.state.gac.raw_status(s)
+
+
+@router.get("/vehicle/raw/capabilities")
+async def raw_capabilities(request: Request) -> dict:
+    s = current_session(request)
+    _api_limit(request, s)
+    async with s.lock:
+        return await request.app.state.gac.raw_capabilities(s)
+
+
+@router.get("/vehicle/alerts")
+async def alerts(request: Request) -> dict:
+    s = current_session(request)
+    _api_limit(request, s)
+    async with s.lock:
+        return await request.app.state.gac.alerts(s)
+
+
 @router.post("/vehicle/commands")
 async def run_command(body: CommandBody, request: Request, s: AppSession = Depends(csrf_session)) -> dict:
     _api_limit(request, s)

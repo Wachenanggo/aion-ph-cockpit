@@ -223,6 +223,8 @@ def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: s
             "sunroof_open": s.sunroof_open,
             "sunroof_supported": _support(caps, "sunroof"),
             "lights_on": s.lights_on,
+            "headlights_on": s.headlights_on,
+            "hazards_or_indicator_on": s.turn_signal_on,
         },
         "tyres": {
             "supported": "unsupported" if not tyres and _support(caps, "tyre_1_pressure") == "unsupported"
@@ -238,6 +240,9 @@ def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: s
             "cabin_temp_c": s.cabin_temp_c,
             "outside_temp_c": s.outside_temp_c,
             "pm25": s.pm25,
+            # cyclingMode 1 = recirculate, 2 = fresh air (Aion UT); other codes are shown as unknown.
+            "recirculation": {1: "recirculate", 2: "fresh"}.get(s.ac_cycling_mode) if s.ac_cycling_mode else None,
+            "blowing_mode_code": s.ac_blowing_mode,
             "supported": _support(caps, "climate"),
         },
         "location": {

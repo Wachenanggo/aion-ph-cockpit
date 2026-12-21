@@ -50,3 +50,17 @@ _Last updated: 2026-12-21_
   (odometer delta), battery change this session, chart metric tabs (range / battery / consumption), and a
   labelled "projected at 100 %" range.
 * Not validated against a real PH vehicle yet (unchanged): see the feature matrix above.
+
+## 2026-12-21 — v1.3.0 dense dashboard and probe terminal
+
+- Dashboard rebuilt on the dark reference layout: hero with SOC ring, charging, range, trips, climate with mode
+  tiles, TPMS sensors 1–4, vehicle access tiles, cabin air quality, battery, charging history, location,
+  diagnostics with alerts, and the API terminal beside quick commands. Dark is the default theme.
+- New read-only endpoints: `GET /api/vehicle/raw`, `/api/vehicle/raw/capabilities`, `/api/vehicle/alerts`.
+  Sanitized server-side (`app/services/probe.py`), tests in `tests/test_probe.py`.
+- Terminal commands added: `raw [accessor]`, `keys`, `find <text>`, `alerts`, `capabilities --raw`; `export`
+  now includes the raw report, raw capabilities and alerts.
+- Climate payload gains `recirculation` and `blowing_mode_code`; body gains `headlights_on` and
+  `hazards_or_indicator_on`.
+- Access tiles send lock/unlock/windows only when the capability list marks them available, through the same
+  confirmation flow. The A/C button uses `climate_on` / `climate_off` the same way.

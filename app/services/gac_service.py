@@ -25,7 +25,7 @@ from .._vendor.gac_connect.session import MemoryStore, Session
 from ..config import Settings
 from ..errors import AppError, map_gac_error
 from ..security.sessions import AppSession, PendingLogin, TrackedCommand
-from . import command_policy
+from . import command_policy, probe
 from .vehicle_view import capability_payload, reading_point, status_payload, vehicle_id, vehicle_summary
 
 _LOGGER = logging.getLogger(__name__)
@@ -202,6 +202,7 @@ class GacService:
         s.last_status, s.last_status_at, s.commands, s.history = None, None, {}, []
         s.capabilities = Capabilities(model=v.model)
         s.capability_ranges, s.capability_source = {}, "unavailable"
+        s.capability_raw, s.alerts_cache = None, None
         await self._load_capabilities(s, v)
         return vehicle_summary(self.settings.session_secret, v)
 
@@ -212,6 +213,7 @@ class GacService:
             # Not fatal: commands stay disabled until the list can be read.
             _LOGGER.info("capability list unavailable: %s", type(err).__name__)
             return
+        s.capability_raw = data if isinstance(data, dict) else None
         flags = equipment_from_capabilities(data)
         if flags:
             s.capabilities.observe_equipment(flags, replace=True)
@@ -256,6 +258,47 @@ class GacService:
         s.last_error = None
         return status_payload(st, caps=s.capabilities, model=v.model, fetched_at=s.last_status_at, source="live",
                               history=s.history)
+
+    # ---- read-only probe -------------------------------------------------
+    async def raw_status(self, s: AppSession) -> dict[str, Any]:
+        """The car's whole last status report, sanitized, plus an outline of its accessors."""
+        v = self._selected(s)
+        if s.last_status is None:
+            await self.status(s, refresh=True)
+        report = s.last_status.raw if s.last_status is not None else {}
+        return {
+            "read_at": int(s.last_status_at * 1000) if s.last_status_at else None,
+            "outline": probe.report_outline(report),
+            "report": probe.sanitize(report),
+            "model": v.model,
+            "note": "Sanitized: identifiers, credentials and position are redacted on the server.",
+        }
+
+    async def raw_capabilities(self, s: AppSession) -> dict[str, Any]:
+        v = self._selected(s)
+        if s.capability_raw is None:
+            await self._load_capabilities(s, v)
+        return {"available": s.capability_raw is not None, "capabilities": probe.sanitize(s.capability_raw or {})}
+
+    async def alerts(self, s: AppSession, *, max_age: float = 300.0) -> dict[str, Any]:
+        """The car's alert list (GAC's "Vehicle alarm" page). Read at most every five minutes.
+
+        A failure is reported in the answer, never as a sign-out: the alert list uses GAC's
+        account API, which can end independently of the vehicle session.
+        """
+        v = self._selected(s)
+        now = time.time()
+        if s.alerts_cache is not None and now - s.alerts_cache[0] < max_age:
+            return {"available": True, "read_at": int(s.alerts_cache[0] * 1000), "items": s.alerts_cache[1]}
+        try:
+            page = await s.client.get_alarms(v.vin)
+            items = probe.alerts_payload(page)
+        except (GacError, aiohttp.ClientError, TimeoutError) as err:
+            _LOGGER.info("alert list unavailable: %s", type(err).__name__)
+            return {"available": False, "read_at": None, "items": [],
+                    "reason": map_gac_error(err, during="alert list").message}
+        s.alerts_cache = (now, items)
+        return {"available": True, "read_at": int(now * 1000), "items": items}
 
     # ---- commands --------------------------------------------------------
     async def run_command(self, s: AppSession, name: Any, params: Any, confirmed: Any) -> dict[str, Any]:

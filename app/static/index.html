@@ -18,13 +18,7 @@
 <script src="/static/app.js" defer></script>
 </head>
 <body>
-<header class="topbar">
-  <div class="brand"><span class="logo" aria-hidden="true"></span><span>AION <b>PH</b> Cockpit</span></div>
-  <div class="top-actions">
-    <span id="conn" class="pill pill-muted" role="status" aria-live="polite">Starting…</span>
-    <button id="btn-logout" class="ghost hidden" type="button">Sign out</button>
-  </div>
-</header>
+<header class="topbar"><div class="brand"><span class="logo" aria-hidden="true"></span><span>AION <b>PH</b> Cockpit</span></div><span class="topbar-caption">ELECTRIC VEHICLE TELEMETRY</span></header>
 
 <div id="offline-banner" class="banner hidden" role="status">You are offline. Showing the app shell only; vehicle data needs a connection.</div>
 <div id="toast" class="toast hidden" role="alert" aria-live="assertive"></div>
@@ -125,82 +119,76 @@
 
   <!-- Dashboard -->
   <section id="view-dashboard" class="view hidden">
-    <div class="dashboard-shell">
-      <nav class="dashboard-nav" aria-label="Dashboard sections">
-        <a class="active" href="#vehicle-overview">⌂<small>Home</small></a><a href="#charging-panel">ϟ<small>Charging</small></a><a href="#climate-panel">❋<small>Climate</small></a><a href="#vehicle-access">▣<small>Vehicle</small></a><a href="#location-panel">⌖<small>Location</small></a><a href="#diagnostics-panel">⌁<small>Diagnostics</small></a><a href="#api-terminal">›_<small>Terminal</small></a>
-      </nav>
-      <div class="dashboard-content">
-      <div class="grid">
-      <article id="vehicle-overview" class="card hero" aria-labelledby="veh-name">
-        <div class="hero-head">
-          <div>
-            <h1 id="veh-name">Vehicle</h1>
-            <p class="muted" id="veh-sub"></p>
+    <div class="cockpit-shell">
+      <aside class="cockpit-rail">
+        <div class="rail-label">VEHICLE</div>
+        <div class="rail-vehicle"><span class="rail-dot"></span><span>AION UT</span><span class="rail-chevron">⌄</span></div>
+        <nav class="dashboard-nav" aria-label="Dashboard sections">
+          <a class="active" href="#vehicle-overview"><span>⌂</span><small>Overview</small></a>
+          <a href="#charging-panel"><span>ϟ</span><small>Charging</small></a>
+          <a href="#climate-panel"><span>❋</span><small>Climate</small></a>
+          <a href="#vehicle-access"><span>▣</span><small>Vehicle</small></a>
+          <a href="#trips-panel"><span>↗</span><small>Trips</small></a>
+          <a href="#location-panel"><span>⌖</span><small>Location</small></a>
+          <a href="#history-panel"><span>◷</span><small>Reports</small></a>
+          <a href="#diagnostics-panel"><span>⌁</span><small>Diagnostics</small></a>
+          <a href="#api-terminal"><span>›_</span><small>Terminal</small></a>
+        </nav>
+        <div class="rail-foot"><span class="rail-dot"></span><span>Philippines account</span></div>
+      </aside>
+
+      <div class="cockpit-content">
+        <div class="cockpit-heading">
+          <div><div class="eyebrow">CONNECTED VEHICLE / PHILIPPINES</div><h1>AION PH Cockpit</h1><p class="muted">Live vehicle intelligence and controls</p></div>
+          <div class="cockpit-head-actions"><span id="conn" class="pill pill-muted" role="status" aria-live="polite">Starting…</span><span class="sync-label" id="updated">Waiting for vehicle data</span><button id="btn-refresh" class="icon-button" type="button" aria-label="Refresh vehicle status">↻</button><button id="btn-logout" class="ghost hidden" type="button">Sign out</button></div>
+        </div>
+
+        <div class="cockpit-grid">
+          <div class="cockpit-left">
+            <article id="vehicle-overview" class="card hero-card">
+              <div class="panel-head"><div><div class="eyebrow">YOUR VEHICLE</div><h2 id="veh-name">AION UT</h2><p class="muted" id="veh-sub">Connected vehicle</p></div><span class="trim-pill">ELECTRIC</span></div>
+              <div class="hero-visual">
+                <div class="car-orbit"><div class="orbit-ring"></div><svg class="car-art" viewBox="0 0 560 220" role="img" aria-label="Stylized electric vehicle illustration"><defs><linearGradient id="carPaint" x1="0" x2="1" y1="0" y2="1"><stop offset="0" stop-color="#e8f7f8"/><stop offset=".48" stop-color="#8baeb4"/><stop offset="1" stop-color="#35545d"/></linearGradient></defs><path d="M75 143l24-45q9-17 33-22l72-14q30-6 59-6h86q27 0 48 17l52 43 36 11q17 5 20 23l2 17q1 12-13 15H65q-16-1-12-18l5-11q4-8 17-10z" fill="url(#carPaint)" stroke="#b8edef" stroke-width="3"/><path d="M147 96l66-17q25-6 51-6h77q18 0 31 11l34 31H129z" fill="#122b34" stroke="#6c9ba3" stroke-width="2"/><path d="M278 74v42m-90-39l-18 39m-45 4h310" stroke="#8acbd0" stroke-width="2" opacity=".65"/><path d="M72 139h39m337 0h28" stroke="#00d8d6" stroke-width="7" stroke-linecap="round"/><circle cx="153" cy="160" r="31" fill="#071014" stroke="#78959a" stroke-width="7"/><circle cx="153" cy="160" r="12" fill="#9ab8bd"/><circle cx="413" cy="160" r="31" fill="#071014" stroke="#78959a" stroke-width="7"/><circle cx="413" cy="160" r="12" fill="#9ab8bd"/><path d="M77 126l20-7m365 7l-18-7" stroke="#00d8d6" stroke-width="4" stroke-linecap="round"/></svg></div>
+                <div class="hero-gauge"><div class="gauge" id="gauge" role="img" aria-label="Battery state of charge"><div class="gauge-fill" id="gauge-fill"></div><div class="gauge-text"><span id="soc">—</span><small>BATTERY SOC</small></div></div><div class="range-readout"><strong id="range">—</strong><span>ESTIMATED RANGE</span></div></div>
+              </div>
+              <div class="hero-metrics"><div><span>12V BATTERY</span><strong id="metric-aux">—</strong></div><div><span>AMBIENT</span><strong id="metric-ambient">—</strong></div><div><span>HV BATTERY</span><strong id="metric-btemp">—</strong></div><div><span>ODOMETER</span><strong id="metric-odo">—</strong></div></div>
+              <p class="stale hidden" id="stale"></p>
+            </article>
+
+            <article class="card range-card"><div class="panel-head"><div><div class="eyebrow">DRIVING ESTIMATE</div><h2>Estimated range</h2></div><span class="subtle-tag">VEHICLE REPORTED</span></div><div class="range-tabs"><button class="selected" type="button" disabled>Reported</button><button type="button" disabled>NEDC</button><button type="button" disabled>WLTP</button><button type="button" disabled>DYN</button></div><div class="range-big" id="range-large">—</div><p class="muted">Only the vehicle-reported estimate is shown. Standard-specific figures are not fabricated.</p></article>
+
+            <article id="tyres-panel" class="card"><div class="panel-head"><div><div class="eyebrow">TYRE MONITORING</div><h2>Tyres / TPMS</h2></div><span class="pill pill-muted" id="tpms-status">Checking support</span></div><div class="tyre-layout"><div class="tyre-visual">▱<span>TPMS</span></div><dl class="kv" id="kv-tyres"><div><dt>Pressure / temperature</dt><dd>Not yet reported</dd></div></dl></div><p class="hint">Corner mapping and readings appear only when supplied by the vehicle.</p></article>
+
+            <article class="card"><div class="eyebrow">HIGH-VOLTAGE SYSTEM</div><h2>Battery details</h2><dl class="kv" id="kv-battery"></dl></article>
           </div>
-          <button id="btn-refresh" class="ghost" type="button" aria-label="Refresh vehicle status">↻ Refresh</button>
-        </div>
-        <div class="hero-main">
-          <div class="gauge" id="gauge" role="img" aria-label="Battery state of charge">
-            <div class="gauge-fill" id="gauge-fill"></div>
-            <div class="gauge-text"><span id="soc">—</span><small>battery</small></div>
+
+          <div class="cockpit-right">
+            <article id="charging-panel" class="card charge-card"><div class="panel-head"><div><div class="eyebrow">ENERGY MANAGEMENT</div><h2>Charging</h2></div><span class="pill pill-muted" id="charge-pill">Checking status</span></div>
+              <div class="charge-mode"><div class="mode-tile active"><span>ϟ</span><b>AC CHARGING</b><small>Level 1 / 2</small></div><div class="mode-tile"><span>⚡</span><b>DC FAST</b><small>DCFC</small></div></div>
+              <div class="charge-live"><div class="charge-power"><span class="bolt">ϟ</span><strong id="charge-power">—</strong><small>CHARGING POWER</small></div><div><span>VOLTAGE</span><strong id="charge-voltage">—</strong></div><div><span>CURRENT</span><strong id="charge-current">—</strong></div></div>
+              <div class="charge-settings"><div><div class="eyebrow">CHARGING CONTROLS</div><h3>Vehicle control not verified</h3><p class="muted">Your equipment list reports charge control support, but this app has not verified the available charging settings or command behavior. Controls are intentionally not active.</p></div><span class="pill pill-warn">MONITOR ONLY</span></div>
+              <dl class="kv" id="kv-charge-extra"></dl>
+              <div class="row"><button class="ghost" type="button" disabled>Schedule settings · unavailable</button><button class="ghost" type="button" disabled>Charging settings · not verified</button></div>
+            </article>
+
+            <div class="split-cards">
+              <article id="trips-panel" class="card"><div class="eyebrow">DRIVING</div><h2>Trips</h2><dl class="kv" id="kv-trips"><div><dt>Trip distance</dt><dd>Not reported</dd></div><div><dt>Efficiency</dt><dd>Not reported</dd></div></dl></article>
+              <article id="vehicle-access" class="card"><div class="eyebrow">ACCESS & SECURITY</div><h2>Vehicle access</h2><dl class="kv" id="kv-body"></dl><div class="cmd-buttons" id="body-buttons"></div></article>
+            </div>
+
+            <article id="climate-panel" class="card"><div class="panel-head"><div><div class="eyebrow">CABIN COMFORT</div><h2>Climate control</h2></div><span class="pill pill-muted" id="climate-pill">—</span></div><dl class="kv" id="kv-climate"></dl><div class="climate-controls" id="climate-controls"><div class="temp-row"><button class="round" id="temp-down" type="button" aria-label="Lower temperature">−</button><output id="temp-value" aria-live="polite">24.0 °C</output><button class="round" id="temp-up" type="button" aria-label="Raise temperature">+</button></div><div class="climate-options"><div><label for="climate-minutes">Run duration</label><select id="climate-minutes"><option value="10">10 min</option><option value="15" selected>15 min</option><option value="20">20 min</option><option value="30">30 min</option></select></div><div><label for="fan-speed" id="fan-label">Fan mode</label><select id="fan-speed"></select></div></div><div class="cmd-buttons" id="climate-buttons"></div></div></article>
+
+            <article class="card air-card"><div class="panel-head"><div><div class="eyebrow">CABIN ENVIRONMENT</div><h2>Air quality</h2></div><span class="pill pill-muted" id="air-quality-status">UNVERIFIED</span></div><div class="air-reading"><strong id="pm25-value">—</strong><span>PM2.5 · µg/m³</span></div><div class="air-scale"><i></i><i></i><i></i><i></i><i></i></div><div class="air-scale-labels"><span>Good</span><span>Moderate</span><span>Unhealthy</span><span>Poor</span><span>Very poor</span></div><p class="hint">PM2.5 sensor availability and purification control are not confirmed by the current capability list.</p></article>
+
+            <div class="bottom-cards">
+              <article id="history-panel" class="card"><div class="eyebrow">ENERGY LOG</div><h2>Charging history</h2><p class="muted">Session history is not currently exposed by the connected data source.</p></article>
+              <article id="location-panel" class="card"><div class="eyebrow">POSITION</div><h2>Location</h2><dl class="kv" id="kv-location"></dl></article>
+              <article id="diagnostics-panel" class="card"><div class="eyebrow">SYSTEM HEALTH</div><h2>Diagnostics</h2><dl class="kv" id="kv-conn"></dl><div class="row"><button id="btn-reconnect" class="ghost" type="button">Reconnect</button><button id="btn-switch" class="ghost hidden" type="button">Switch vehicle</button></div><p class="hint">Controls are shown only when the vehicle advertises support. Actual command success must be verified separately.</p></article>
+            </div>
           </div>
-          <dl class="kv big">
-            <div><dt>Range</dt><dd id="range">—</dd></div>
-            <div><dt>Charging</dt><dd id="charge-state">—</dd></div>
-            <div><dt>Doors</dt><dd id="lock-state">—</dd></div>
-            <div><dt>Car online</dt><dd id="online">—</dd></div>
-          </dl>
         </div>
-        <p class="updated" id="updated" aria-live="polite"></p>
-        <p class="stale hidden" id="stale"></p>
-      </article>
 
-      <article id="charging-panel" class="card" aria-labelledby="h-battery">
-        <h2 id="h-battery">Battery &amp; charging</h2>
-        <dl class="kv" id="kv-battery"></dl>
-      </article>
-
-      <article id="climate-panel" class="card" aria-labelledby="h-climate">
-        <h2 id="h-climate">Climate</h2>
-        <dl class="kv" id="kv-climate"></dl>
-        <div class="controls" id="climate-controls">
-          <div class="temp-row">
-            <button class="round" id="temp-down" type="button" aria-label="Lower temperature">−</button>
-            <output id="temp-value" aria-live="polite">24.0 °C</output>
-            <button class="round" id="temp-up" type="button" aria-label="Raise temperature">+</button>
-          </div>
-          <label for="climate-minutes">Run for</label>
-          <select id="climate-minutes"><option value="10">10 min</option><option value="15" selected>15 min</option><option value="20">20 min</option><option value="30">30 min</option></select>
-          <label for="fan-speed" id="fan-label">Fan speed</label>
-          <select id="fan-speed"></select>
-          <div class="cmd-buttons" id="climate-buttons"></div>
-        </div>
-      </article>
-
-      <article id="vehicle-access" class="card" aria-labelledby="h-body">
-        <h2 id="h-body">Doors &amp; windows</h2>
-        <dl class="kv" id="kv-body"></dl>
-        <div class="cmd-buttons" id="body-buttons"></div>
-      </article>
-
-      <article id="location-panel" class="card" aria-labelledby="h-location">
-        <h2 id="h-location">Location &amp; tyres</h2>
-        <dl class="kv" id="kv-location"></dl>
-      </article>
-
-      <article id="diagnostics-panel" class="card" aria-labelledby="h-conn">
-        <h2 id="h-conn">Connection</h2>
-        <dl class="kv" id="kv-conn"></dl>
-        <div class="row">
-          <button id="btn-reconnect" class="ghost" type="button">Reconnect</button>
-          <button id="btn-switch" class="ghost hidden" type="button">Switch vehicle</button>
-        </div>
-        <p class="hint">Status reads are limited to one every 30 seconds to respect GAC's servers. Remote actions appear only when your car's capability list allows them.</p>
-      </article>
-    </div>
-    <section id="api-terminal" class="card terminal-card" aria-labelledby="terminal-title">
-      <div class="terminal-head"><div><h2 id="terminal-title">API Terminal</h2><p class="hint">Read-only GAC telemetry and capability inspection. No vehicle controls.</p></div><span class="terminal-mode">READ ONLY</span></div>
-      <div class="terminal-layout"><div class="terminal-main"><div id="terminal-output" class="terminal-output" role="log" aria-live="polite" aria-label="Terminal output"><div class="terminal-line terminal-command">$ help</div><pre class="terminal-help-block">Available commands (all read-only):
+        <section id="api-terminal" class="card terminal-card" aria-labelledby="terminal-title"><div class="terminal-head"><div><div class="eyebrow">DEVELOPER TOOLS</div><h2 id="terminal-title">API Terminal</h2><p class="hint">Read-only GAC telemetry and capability inspection. No vehicle controls.</p></div><span class="terminal-mode">READ ONLY</span></div><div class="terminal-layout"><div class="terminal-main"><div id="terminal-output" class="terminal-output" role="log" aria-live="polite" aria-label="Terminal output"><div class="terminal-line terminal-command">$ help</div><pre class="terminal-help-block">Available commands (all read-only):
   help                 Show this command list
   status               Read vehicle status
   status --raw         Show sanitized JSON
@@ -214,16 +202,10 @@
   clear                Clear terminal output
 
 Safety: allowlisted read-only requests only.
-No shell, Python, login, or vehicle controls.</pre></div>
-      <form id="terminal-form" class="terminal-form" autocomplete="off">
-        <label class="terminal-prompt" for="terminal-input">$</label>
-        <input id="terminal-input" type="text" inputmode="text" autocapitalize="off" spellcheck="false" placeholder="help" aria-label="Terminal command">
-        <button type="submit" class="terminal-run">Run</button>
-      </form>
-      <div class="terminal-actions"><button id="terminal-clear" class="ghost" type="button">Clear output</button><button id="terminal-export" class="ghost" type="button">Export report</button></div></div><aside class="terminal-quick"><b>Quick commands</b><button type="button" data-terminal-command="status">▣ Status</button><button type="button" data-terminal-command="charging">ϟ Charging</button><button type="button" data-terminal-command="battery">▣ Battery</button><button type="button" data-terminal-command="climate">❋ Climate</button><button type="button" data-terminal-command="capabilities">☷ Capabilities</button><button type="button" data-terminal-command="export">⇩ Export</button></aside></div>
-    </section>
-    </div></div>
-    <div id="cmd-status" class="cmd-status hidden" role="status" aria-live="polite"></div>
+No shell, Python, login, or vehicle controls.</pre></div><form id="terminal-form" class="terminal-form" autocomplete="off"><label class="terminal-prompt" for="terminal-input">$</label><input id="terminal-input" type="text" inputmode="text" autocapitalize="off" spellcheck="false" placeholder="help" aria-label="Terminal command"><button type="submit" class="terminal-run">Run</button></form><div class="terminal-actions"><button id="terminal-clear" class="ghost" type="button">Clear output</button><button id="terminal-export" class="ghost" type="button">Export report</button></div></div><aside class="terminal-quick"><b>Quick commands</b><button type="button" data-terminal-command="status">▣ Status</button><button type="button" data-terminal-command="charging">ϟ Charging</button><button type="button" data-terminal-command="battery">▣ Battery</button><button type="button" data-terminal-command="climate">❋ Climate</button><button type="button" data-terminal-command="capabilities">☷ Capabilities</button><button type="button" data-terminal-command="export">⇩ Export</button></aside></div></section>
+        <div id="cmd-status" class="cmd-status hidden" role="status" aria-live="polite"></div>
+      </div>
+    </div>
   </section>
 </main>
 

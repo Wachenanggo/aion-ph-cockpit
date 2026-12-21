@@ -282,6 +282,7 @@
     $("online").innerHTML = yesno(st.online, "Yes", "No");
     const when = st.vehicle_updated_at ? "car reported " + ago(st.vehicle_updated_at) : "car report time unavailable";
     $("updated").innerHTML = `<span class="${st.source === "cached" ? "badge-cached" : ""}">${st.source === "live" ? "Live" : "Cached"}</span> · read ${esc(ago(st.fetched_at))} · ${esc(when)}`;
+    $("header-sync").textContent = ago(st.fetched_at);
     $("stale").classList.toggle("hidden", !st.stale_error);
     $("stale").textContent = st.stale_error ? "Showing last known data. " + st.stale_error : "";
 
@@ -379,7 +380,7 @@
   async function terminalRun(raw) {
     const command = raw.trim();
     if (!command) return;
-    terminalPrint("$ " + command, "terminal-command");
+    terminalPrint("gac-probe@aion-ph:~$ " + command, "terminal-command");
     const [name, ...args] = command.toLowerCase().split(/\s+/);
     if (name === "help" && !args.length) { TERMINAL_HELP.split("\n").forEach((x) => terminalPrint(x, "terminal-help")); return; }
     if (name === "clear" && !args.length) { $("terminal-output").textContent = ""; return; }
@@ -431,6 +432,12 @@
     await terminalRun(value);
   });
   $("terminal-clear").addEventListener("click", () => { $("terminal-output").textContent = ""; });
+  $("terminal-expand").addEventListener("click", () => {
+    const panel = $("api-terminal");
+    const expanded = panel.classList.toggle("expanded");
+    $("terminal-expand").textContent = expanded ? "Collapse" : "Expand";
+    $("terminal-expand").setAttribute("aria-expanded", String(expanded));
+  });
   function terminalExport() {
     const report = { generated_at: new Date().toISOString(), mode: "READ_ONLY",
       note: "Sanitized cockpit API output. Sensitive identifiers and location fields are redacted.",

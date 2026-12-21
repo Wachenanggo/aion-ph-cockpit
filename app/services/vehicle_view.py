@@ -59,8 +59,25 @@ def _mode(mode: ChargingMode | None) -> str | None:
     return None if mode is None else mode.name.lower()
 
 
+NOT_EXPOSED = {"available": False, "reason": "The GAC integration does not expose this."}
+
+
+def reading_point(status: VehicleStatus, fetched_at: float) -> dict[str, Any]:
+    """One live reading kept for this session's range chart. Holds no location or identifiers."""
+    return {
+        "fetched_at": int(fetched_at * 1000),
+        "vehicle_updated_at": status.updated_ms,
+        "soc_percent": status.soc,
+        "range_km": status.range_km,
+        "odometer_km": status.odometer_km,
+        "trip_consumption_kwh_100km": status.trip_consumption_kwh_100km,
+        "battery_temp_c": status.battery_temp_c,
+    }
+
+
 def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: str | None,
-                   fetched_at: float, source: str, stale_error: str | None = None) -> dict[str, Any]:
+                   fetched_at: float, source: str, stale_error: str | None = None,
+                   history: list[dict[str, Any]] | None = None) -> dict[str, Any]:
     s = status
     locked = doors_locked(s, model)
     tyres = [
@@ -76,6 +93,26 @@ def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: s
         "stale_error": stale_error,
         "online": s.online,
         "power_on": s.power_on,
+        "range": {
+            # The figure the car reports. The car's range standard (NEDC/WLTP/DYN) is not exposed.
+            "reported_km": s.range_km,
+            "standard": None,
+            "standard_exposed": False,
+        },
+        "trips": {
+            "trip_consumption_kwh_100km": s.trip_consumption_kwh_100km,
+            "trip_a": NOT_EXPOSED,
+            "trip_b": NOT_EXPOSED,
+            "energy_used_kwh": NOT_EXPOSED,
+            "regen_kwh": NOT_EXPOSED,
+            "reset_supported": False,
+        },
+        "history": {
+            "points": list(history or []),
+            "minimum_for_chart": 2,
+        },
+        "alerts": {"available": False, "items": [], "reason": "The GAC integration does not expose alerts."},
+        "service": {"available": False, "reason": "The GAC integration does not expose service intervals."},
         "battery": {
             "soc_percent": s.soc,
             "range_km": s.range_km,
@@ -83,6 +120,8 @@ def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: s
             "battery_temp_c": s.battery_temp_c,
             "odometer_km": s.odometer_km,
             "trip_consumption_kwh_100km": s.trip_consumption_kwh_100km,
+            "conditioning_on": s.battery_precondition_on,
+            "health_soh_percent": None,   # never estimated: GAC does not report SOH
         },
         "charging": {
             "state": _charging_state(s),
@@ -95,6 +134,9 @@ def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: s
             "power_kw": s.charge_power_kw,
             "estimated_minutes_remaining": s.estimated_charge_minutes,
             "mode": _mode(s.charging_mode),
+            # Schedule mode only (free / scheduled / loop). It does not say AC or DC.
+            "charge_type": None,
+            "session_history": NOT_EXPOSED,
             "window_start": s.charge_window_start,
             "window_stop": s.charge_window_stop,
         },
@@ -114,6 +156,7 @@ def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: s
             },
             "sunroof_open": s.sunroof_open,
             "sunroof_supported": _support(caps, "sunroof"),
+            "lights_on": s.lights_on,
         },
         "tyres": {
             "supported": "unsupported" if not tyres and _support(caps, "tyre_1_pressure") == "unsupported"

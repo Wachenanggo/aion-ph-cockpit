@@ -69,6 +69,7 @@ class AppSession:
     last_error: str | None = None
     last_error_at: float | None = None
     commands: dict[str, TrackedCommand] = field(default_factory=dict)
+    history: list[dict] = field(default_factory=list)   # this session's live readings, oldest first
     vault_pair: tuple[str | None, str | None] | None = None   # credential pair last written to the vault
     restored_from_vault: bool = False
     lock: asyncio.Lock = field(default_factory=asyncio.Lock)
@@ -83,6 +84,14 @@ class AppSession:
 
     def touch(self) -> None:
         self.last_seen = time.time()
+
+    def add_reading(self, point: dict, limit: int = 120) -> None:
+        """Keep the last readings. A repeat of the newest reading (same car timestamp and values) is dropped."""
+        keys = ("vehicle_updated_at", "soc_percent", "range_km", "odometer_km")
+        if self.history and all(self.history[-1].get(k) == point.get(k) for k in keys):
+            return
+        self.history.append(point)
+        del self.history[:-limit]
 
     def record_ok(self) -> None:
         self.last_ok_at = time.time()

@@ -26,7 +26,7 @@ from ..config import Settings
 from ..errors import AppError, map_gac_error
 from ..security.sessions import AppSession, PendingLogin, TrackedCommand
 from . import command_policy
-from .vehicle_view import capability_payload, status_payload, vehicle_id, vehicle_summary
+from .vehicle_view import capability_payload, reading_point, status_payload, vehicle_id, vehicle_summary
 
 _LOGGER = logging.getLogger(__name__)
 
@@ -199,7 +199,7 @@ class GacService:
             raise AppError(404, "vehicle_not_found", "Vehicle not found.")
         v = s.vehicles[vid]
         s.selected = vid
-        s.last_status, s.last_status_at, s.commands = None, None, {}
+        s.last_status, s.last_status_at, s.commands, s.history = None, None, {}, []
         s.capabilities = Capabilities(model=v.model)
         s.capability_ranges, s.capability_source = {}, "unavailable"
         await self._load_capabilities(s, v)
@@ -238,21 +238,24 @@ class GacService:
         fresh_enough = s.last_status_at is not None and now - s.last_status_at < min_gap
         if s.last_status is not None and (fresh_enough or not refresh):
             return status_payload(s.last_status, caps=s.capabilities, model=v.model,
-                                  fetched_at=s.last_status_at, source="cached")
+                                  fetched_at=s.last_status_at, source="cached", history=s.history)
         try:
             st = await s.client.get_status(v.vin)
         except (GacError, aiohttp.ClientError, TimeoutError) as err:
             app_err = self._fail(s, err, "status read")
             if s.last_status is not None and app_err.status != 401:
                 return status_payload(s.last_status, caps=s.capabilities, model=v.model,
-                                      fetched_at=s.last_status_at, source="cached", stale_error=app_err.message)
+                                      fetched_at=s.last_status_at, source="cached", stale_error=app_err.message,
+                                      history=s.history)
             raise app_err from None
         s.last_status, s.last_status_at = st, time.time()
+        s.add_reading(reading_point(st, s.last_status_at))
         if s.capabilities is not None:
             s.capabilities.observe(st)
         s.record_ok()
         s.last_error = None
-        return status_payload(st, caps=s.capabilities, model=v.model, fetched_at=s.last_status_at, source="live")
+        return status_payload(st, caps=s.capabilities, model=v.model, fetched_at=s.last_status_at, source="live",
+                              history=s.history)
 
     # ---- commands --------------------------------------------------------
     async def run_command(self, s: AppSession, name: Any, params: Any, confirmed: Any) -> dict[str, Any]:

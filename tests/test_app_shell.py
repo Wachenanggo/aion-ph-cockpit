@@ -108,3 +108,15 @@ def test_vendored_library_unmodified():
             continue
         assert hashlib.sha256((vendor / name).read_bytes()).hexdigest() == digest, name
     assert "MIT License" in (vendor / "gac_connect" / "LICENSE").read_text()
+
+
+def test_page_assets_are_versioned_with_the_release():
+    # The page must never run a script from an older release: asset URLs carry the version,
+    # and the service worker fetches the shell network-first.
+    from app import __version__
+    html = (STATIC / "index.html").read_text()
+    assert f'href="/static/styles.css?v={__version__}"' in html
+    assert f'src="/static/app.js?v={__version__}"' in html
+    sw = (STATIC / "sw.js").read_text()
+    assert f'const VERSION = "aion-ph-v{__version__}";' in sw
+    assert "cached || network" not in sw

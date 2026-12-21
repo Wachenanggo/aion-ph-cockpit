@@ -3,7 +3,7 @@
  * /api/* is never cached or intercepted: vehicle data and anything tied to a
  * signed-in session always comes from the network.
  */
-const VERSION = "aion-ph-v1.3.0";
+const VERSION = "aion-ph-v1.3.1";
 const SHELL = [
   "/",
   "/offline.html",
@@ -49,20 +49,18 @@ self.addEventListener("fetch", (event) => {
   }
 
   if (SHELL.includes(url.pathname)) {
-    // Stale-while-revalidate for the static shell.
+    // Network first, so the page and its script always come from the same release.
+    // The cache is only a fallback for offline use. Asset URLs carry ?v=<release>.
     event.respondWith(
-      caches.match(req).then((cached) => {
-        const network = fetch(req)
-          .then((res) => {
-            if (res.ok) {
-              const copy = res.clone();
-              caches.open(VERSION).then((c) => c.put(req, copy));
-            }
-            return res;
-          })
-          .catch(() => cached);
-        return cached || network;
-      })
+      fetch(req)
+        .then((res) => {
+          if (res.ok) {
+            const copy = res.clone();
+            caches.open(VERSION).then((c) => c.put(url.pathname, copy));
+          }
+          return res;
+        })
+        .catch(() => caches.match(url.pathname, { ignoreSearch: true }))
     );
   }
 });

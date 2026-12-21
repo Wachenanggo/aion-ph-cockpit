@@ -297,6 +297,22 @@
     ]);
     if (cl.target_temp_c !== null && !state.tempTouched) state.temp = cl.target_temp_c;
     $("temp-value").textContent = state.temp.toFixed(1) + " °C";
+    $("metric-aux").textContent = fmt(b.aux_voltage_v, "V", 1);
+    $("metric-ambient").textContent = fmt(cl.outside_temp_c, "°C", 1);
+    $("metric-btemp").textContent = fmt(b.battery_temp_c, "°C", 1);
+    $("metric-odo").textContent = fmt(b.odometer_km, "km");
+    $("range-large").textContent = b.range_km === null ? "—" : fmt(b.range_km, "km");
+    $("charge-pill").textContent = c.state ? (CHARGE_TEXT[c.state] || c.state) : "Status unavailable";
+    $("charge-power").textContent = fmt(c.power_kw, "kW", 1);
+    $("charge-voltage").textContent = fmt(c.voltage_v, "V", 0);
+    $("charge-current").textContent = fmt(c.current_a, "A", 1);
+    $("climate-pill").textContent = cl.supported === "unsupported" ? "Unsupported" : (cl.ac_on ? "A/C ON" : "A/C OFF");
+    $("pm25-value").textContent = cl.pm25 === null || cl.pm25 === undefined ? "—" : fmt(cl.pm25, "", 0);
+    $("air-quality-status").textContent = cl.pm25 === null || cl.pm25 === undefined ? "UNAVAILABLE" : (cl.pm25 === 0 ? "REPORTED ZERO" : "REPORTED");
+    $("tpms-status").textContent = st.tyres.supported === "unsupported" ? "UNSUPPORTED" : (st.tyres.items.length ? "DATA AVAILABLE" : "NO READINGS");
+    kv($("kv-tyres"), st.tyres.items.length ? st.tyres.items.map((t) => ["Tyre " + t.position, tyreText(t)]) : [["TPMS", na(st.tyres.supported === "unsupported" ? "Not supported by vehicle equipment" : "No readings reported")]]);
+    kv($("kv-charge-extra"), [["Plugged in", yesno(c.plugged_in, "Yes", "No")], ["Requested current", na("Not exposed")], ["Charge window", c.window_start ? esc(c.window_start + (c.window_stop ? "–" + c.window_stop : "")) : na("Not reported")], ["Time remaining", c.estimated_minutes_remaining ? fmt(c.estimated_minutes_remaining, "min") : na()]]);
+    kv($("kv-trips"), [["Trip consumption", fmt(b.trip_consumption_kwh_100km, "kWh/100 km", 1)], ["Trip distance", na("Not exposed by current API")]]);
     kv($("kv-climate"), cl.supported === "unsupported" ? [["Climate", na("Not supported")]] : [
       ["A/C", yesno(cl.ac_on, "On", "Off")], ["Target", fmt(cl.target_temp_c, "°C", 1)],
       ["Cabin", fmt(cl.cabin_temp_c, "°C", 1)], ["Outside", fmt(cl.outside_temp_c, "°C", 1)],

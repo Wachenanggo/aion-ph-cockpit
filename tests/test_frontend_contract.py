@@ -98,3 +98,44 @@ def test_css_uses_variables_not_scattered_hex_colours():
 @pytest.mark.skipif(shutil.which("node") is None, reason="node not installed")
 def test_script_parses():
     subprocess.run(["node", "--check", str(STATIC / "app.js")], check=True, capture_output=True)
+
+
+def test_light_theme_is_defined_only_as_variables():
+    # Both ways into the light palette (device preference and explicit choice) set the same variables.
+    assert '@media (prefers-color-scheme: light)' in CSS and ':root[data-theme="light"]' in CSS
+    head = CSS[:CSS.index("/* ---------- forms")]
+    media = head[head.index("@media (prefers-color-scheme: light)"):head.index(':root[data-theme="light"]')]
+    explicit = head[head.index(':root[data-theme="light"]'):]
+    names = lambda block: set(re.findall(r"(--[a-z0-9-]+):", block))  # noqa: E731
+    assert names(media) == names(explicit) and "--cyan" in names(media) and "--bg" in names(media)
+
+
+def test_theme_controls_exist_and_are_wired():
+    assert 'id="btn-theme"' in HTML
+    assert set(re.findall(r'data-theme-choice="([a-z]+)"', HTML)) == {"auto", "light", "dark"}
+    assert "setTheme(" in JS and "applyTheme(" in JS
+
+
+def test_chart_metrics_match_history_fields():
+    metrics = set(re.findall(r'data-metric="([a-z_0-9]+)"', HTML))
+    assert metrics == {"range_km", "soc_percent", "trip_consumption_kwh_100km"}
+    from app._vendor.gac_connect.models import VehicleStatus
+    from app.services.vehicle_view import reading_point
+    point = reading_point(VehicleStatus.from_results({}, online=None, updated_ms=None), 0.0)
+    assert metrics <= set(point)
+
+
+def test_compact_nav_has_five_slots_and_a_more_sheet_with_the_rest():
+    bottom = HTML[HTML.index('class="bottom-nav"'):HTML.index('id="more-sheet"')]
+    sheet = HTML[HTML.index('id="more-sheet"'):HTML.index("</section>", HTML.index('id="more-sheet"'))]
+    in_bottom = set(re.findall(r'data-nav="([a-z]+)"', bottom))
+    in_sheet = set(re.findall(r'data-nav="([a-z]+)"', sheet))
+    assert len(in_bottom) == 4 and 'id="btn-more"' in bottom
+    assert in_bottom | in_sheet == {"home", "charging", "climate", "access", "trips", "location", "reports",
+                                    "diagnostics", "terminal", "settings"}
+
+
+def test_charge_history_never_shows_invented_energy_or_type():
+    body = JS[JS.index("function renderHistory"):JS.index("function renderCoverage")]
+    assert "energy_kwh" not in body and "charge_type" not in body
+    assert body.count('cell("Not reported")') == 2

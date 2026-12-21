@@ -24,8 +24,39 @@
     csrf: null, session: null, status: null, caps: null, diag: null, vehicle: null,
     temp: 24.0, tempTouched: false, tempRange: [18, 32],
     timer: null, clock: null, busy: false, cmdTimer: null, cmdBoxTimer: null,
-    rangeMode: "WLTP", revealCoords: false, wired: false, booted: false,
+    rangeMode: "WLTP", chartMetric: "range_km", revealCoords: false, wired: false, booted: false,
   };
+
+  /* ==================================================================
+   * Appearance. The only thing this page keeps on the device is the theme choice
+   * ("auto" | "light" | "dark"), never anything about the account or the car.
+   * ================================================================== */
+  const THEME_KEY = "aion-ph-theme";
+  function storedTheme() {
+    try { return window.localStorage.getItem(THEME_KEY) || "auto"; } catch (e) { return "auto"; }
+  }
+  function effectiveTheme(choice) {
+    if (choice === "light" || choice === "dark") return choice;
+    return window.matchMedia && window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark";
+  }
+  function applyTheme(choice) {
+    const root = document.documentElement;
+    if (choice === "light" || choice === "dark") root.setAttribute("data-theme", choice);
+    else root.removeAttribute("data-theme");
+    const now = effectiveTheme(choice);
+    const themeIcon = document.getElementById("theme-icon");
+    if (themeIcon) themeIcon.setAttribute("href", now === "dark" ? "#i-sun" : "#i-moon");
+    const btn = document.getElementById("btn-theme");
+    if (btn) btn.setAttribute("aria-label", now === "dark" ? "Switch to light appearance" : "Switch to dark appearance");
+    document.querySelectorAll("[data-theme-choice]").forEach((b) => {
+      b.setAttribute("aria-checked", String(b.dataset.themeChoice === choice));
+    });
+  }
+  function setTheme(choice) {
+    try { window.localStorage.setItem(THEME_KEY, choice); } catch (e) { /* private mode: not remembered */ }
+    applyTheme(choice);
+  }
+  applyTheme(storedTheme());
 
   /* ==================================================================
    * 1. API layer
@@ -408,25 +439,27 @@
     $("soc-arc").setAttribute("stroke-dashoffset", String(hasSoc ? C * (1 - Math.max(0, Math.min(100, b.soc_percent)) / 100) : C));
     $("soc-label").parentElement.classList.toggle("unknown", !hasSoc);
     $("soc").textContent = hasSoc ? Math.round(b.soc_percent) + "%" : "—";
-    $("metric-aux").textContent = num(b.aux_voltage_v, "V", 1) || NA;
-    $("metric-ambient").textContent = num(cl.outside_temp_c, "°C", 1) || NA;
-    $("metric-btemp").textContent = num(b.battery_temp_c, "°C", 1) || NA;
-    $("metric-odo").textContent = num(b.odometer_km, "km") || NA;
+    $("soc-bar-fill").setAttribute("width", String(hasSoc ? Math.max(0, Math.min(100, b.soc_percent)) : 0));
+    put($("hero-range"), typeof st.range.reported_km === "number" ? String(Math.round(st.range.reported_km)) : null);
+    put($("metric-aux"), num(b.aux_voltage_v, "V", 1));
+    put($("metric-ambient"), num(cl.outside_temp_c, "°C", 1));
+    put($("metric-btemp"), num(b.battery_temp_c, "°C", 1));
+    put($("metric-odo"), typeof b.odometer_km === "number" ? Math.round(b.odometer_km).toLocaleString() + " km" : null);
     const online = st.online;
-    const vehicleText = online === true ? "Vehicle reports online" : online === false ? "Vehicle reports offline" : "Vehicle status unknown";
-    setPill($("vehicle-online"), st.source === "cached" ? vehicleText + " · last read" : vehicleText,
-      online === true ? "ok" : online === false ? "warn" : null);
+    const vehicleText = online === true ? "Car online" : online === false ? "Car asleep / offline" : "Car status unknown";
+    setPill($("vehicle-online"), vehicleText, online === true ? "ok" : online === false ? "warn" : null);
     $("header-sync").textContent = ago(st.fetched_at) || "—";
 
     renderRange(st);
 
     // Charging (monitor only)
     const chargeText = c.state ? (CHARGE_TEXT[c.state] || c.state) : null;
-    setPill($("charge-pill"), chargeText || "Status unavailable", c.state === "charging" ? "ok" : null);
+    setPill($("charge-pill"), chargeText || "Unavailable", c.state === "charging" ? "ok" : c.plugged_in ? "accent" : null);
     put($("charge-power"), num(c.power_kw, "kW", 1));
     put($("charge-voltage"), num(c.voltage_v, "V", 0));
     put($("charge-current"), num(c.current_a, "A", 1));
     put($("charge-type"), "Not reported");
+    $("charge-type").classList.add("na");
     put($("charge-eta"), minutesText(c.estimated_minutes_remaining));
     put($("charge-connector"), yn(c.connector_locked, "Locked", "Unlocked"));
     put($("charge-mode"), MODE_TEXT[c.mode] || null);
@@ -435,7 +468,7 @@
     kvRows($("kv-battery"), [
       ["State of charge", num(b.soc_percent, "%")],
       ["Traction battery temperature", num(b.battery_temp_c, "°C", 1)],
-      ["Battery health (SOH)", "Not reported by GAC"],
+      ["Battery health (SOH)", "Not reported"],
       ["12 V battery", num(b.aux_voltage_v, "V", 1)],
       ["Charging status", chargeText],
       ["Battery conditioning", yn(b.conditioning_on, "On", "Off")],
@@ -446,22 +479,18 @@
     setPill($("tpms-status"),
       tyres.supported === "unsupported" ? "Not supported" : tyres.items.length ? "Readings" : "No readings",
       tyres.items.length ? "ok" : null);
-    if (tyres.items.length) {
-      kvRows($("kv-tyres"), tyres.items.map((t) => [
-        "Sensor " + t.position,
-        [num(t.pressure_kpa !== null && t.pressure_kpa !== undefined ? t.pressure_kpa * 0.145038 : null, "psi", 1),
-          num(t.temperature_c, "°C", 0)].filter(Boolean).join(" · ") || null,
-      ]));
-    } else {
-      kvRows($("kv-tyres"), [[
-        "Tyre pressure",
-        tyres.supported === "unsupported" ? "Not reported for this model" : null,
-      ]]);
-    }
+    renderTyres(tyres);
 
-    // Trips
+    // Trips: the car's consumption figure plus what this session's own readings measured.
+    const sum = (st.history && st.history.summary) || {};
     put($("trip-consumption"), num(st.trips.trip_consumption_kwh_100km, "kWh/100 km", 1));
     put($("eff-avg"), num(st.trips.trip_consumption_kwh_100km, "kWh/100 km", 1));
+    put($("trip-distance"), num(sum.distance_km, "km", 1));
+    put($("trip-soc"), typeof sum.soc_change_percent === "number"
+      ? (sum.soc_change_percent > 0 ? "+" : "") + sum.soc_change_percent.toFixed(1) + " %" : null);
+
+    renderHistory(c.observed_sessions || []);
+    renderCoverage(st);
 
     // Climate
     renderClimate(st);
@@ -474,44 +503,180 @@
 
   }
 
+  const CHART_METRICS = {
+    range_km: { label: "Reported range", unit: "km", digits: 0 },
+    soc_percent: { label: "Battery", unit: "%", digits: 0 },
+    trip_consumption_kwh_100km: { label: "Car consumption", unit: "kWh/100 km", digits: 1 },
+  };
+
   function renderRange(st) {
     const km = st.range.reported_km;
-    $("range-big").textContent = typeof km === "number" ? String(Math.round(km)) : "—";
-    const pts = (st.history.points || []).filter((p) => typeof p.range_km === "number");
+    put($("range-big"), typeof km === "number" ? String(Math.round(km)) : null);
     const readTime = ago(st.fetched_at);
     $("range-source").textContent = typeof km === "number"
-      ? "Reported by the car" + (readTime ? " · read " + readTime : "") + "."
+      ? "Reported by the car" + (readTime ? " · read " + readTime : "")
       : "The car did not report a range in this reading.";
-    drawChart(pts.map((p) => p.range_km));
-    const min = pts.length ? Math.min(...pts.map((p) => p.range_km)) : null;
-    const max = pts.length ? Math.max(...pts.map((p) => p.range_km)) : null;
-    $("range-chart-note").textContent = pts.length >= RANGE_MIN_POINTS
-      ? `${pts.length} readings this session: ${Math.round(min)}–${Math.round(max)} km. Kept only for this signed-in session.`
-      : "The chart needs at least two live readings. Readings are kept only for this signed-in session.";
+    const full = st.range.projected_full || {};
+    put($("range-full"), typeof full.km === "number" ? "≈ " + full.km + " km" : null);
+    const sum = (st.history && st.history.summary) || {};
+    put($("range-distance"), num(sum.distance_km, "km", 1));
+    drawChart(st.history.points || []);
   }
 
-  function drawChart(values) {
+  function drawChart(points) {
+    const metric = state.chartMetric;
+    const meta = CHART_METRICS[metric];
     const svg = $("range-chart");
     const empty = $("range-chart-empty");
+    const pts = points.filter((p) => typeof p[metric] === "number");
+    const values = pts.map((p) => p[metric]);
+    svg.setAttribute("aria-label", meta.label + " over this session's readings");
     if (values.length < RANGE_MIN_POINTS) {
       svg.classList.add("hidden");
       svg.replaceChildren();
       empty.classList.remove("hidden");
       empty.textContent = "Insufficient history · " + values.length + " of " + RANGE_MIN_POINTS + " readings";
+      ["chart-max", "chart-min", "chart-start", "chart-end"].forEach((id) => { $(id).textContent = ""; });
+      $("range-chart-note").textContent =
+        "Needs two or more live readings with this value. The car's earlier history is not exposed by GAC.";
       return;
     }
     empty.classList.add("hidden");
     svg.classList.remove("hidden");
-    const lo = Math.min(...values), hi = Math.max(...values);
-    const span = hi - lo || 1;
-    const pts = values.map((v, i) => {
-      const x = values.length === 1 ? 0 : (i / (values.length - 1)) * 400;
-      const y = hi === lo ? 70 : 130 - ((v - lo) / span) * 110;
-      return x.toFixed(1) + "," + y.toFixed(1);
-    }).join(" ");
-    const line = document.createElementNS("http://www.w3.org/2000/svg", "polyline");
-    line.setAttribute("points", pts);
-    svg.replaceChildren(line);
+    let lo = Math.min(...values), hi = Math.max(...values);
+    if (hi === lo) { lo -= 1; hi += 1; }
+    const pad = (hi - lo) * 0.12;
+    lo -= pad; hi += pad;
+    const t0 = pts[0].fetched_at, t1 = pts[pts.length - 1].fetched_at;
+    const xs = pts.map((p, i) => (t1 > t0 ? (p.fetched_at - t0) / (t1 - t0) : i / (pts.length - 1)) * 400);
+    const ys = values.map((v) => 156 - ((v - lo) / (hi - lo)) * 148);
+    const coords = xs.map((x, i) => x.toFixed(1) + "," + ys[i].toFixed(1));
+    const NS = "http://www.w3.org/2000/svg";
+    const area = document.createElementNS(NS, "path");
+    area.setAttribute("class", "area");
+    area.setAttribute("d", "M" + coords.join("L") + "L400,160L0,160Z");
+    const trend = document.createElementNS(NS, "polyline");
+    trend.setAttribute("class", "trend");
+    trend.setAttribute("points", coords.join(" "));
+    svg.replaceChildren(area, trend);
+    $("chart-max").textContent = (hi - pad).toFixed(meta.digits);
+    $("chart-min").textContent = (lo + pad).toFixed(meta.digits);
+    $("chart-start").textContent = clockShort(t0);
+    $("chart-end").textContent = clockShort(t1);
+    $("range-chart-note").textContent = `${meta.label} (${meta.unit}), ${values.length} live readings this session. ` +
+      "Kept only while you are signed in.";
+  }
+
+  function setChartMetric(metric) {
+    state.chartMetric = metric;
+    document.querySelectorAll("[data-metric]").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.metric === metric)));
+    if (state.status) drawChart(state.status.history.points || []);
+  }
+
+  function clockShort(ms) {
+    return new Date(ms).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
+  }
+
+  function icon(name) {
+    const svgEl = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+    svgEl.setAttribute("class", "ico");
+    svgEl.setAttribute("aria-hidden", "true");
+    const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
+    use.setAttribute("href", "#i-" + name);
+    svgEl.appendChild(use);
+    return svgEl;
+  }
+
+  function renderTyres(tyres) {
+    const grid = $("kv-tyres");
+    if (tyres.items.length) {
+      // GAC numbers the sensors but does not confirm which corner is which, so no corner names.
+      grid.replaceChildren(...tyres.items.map((t) => {
+        const d = document.createElement("div");
+        d.className = "tyre";
+        const label = document.createElement("span");
+        label.textContent = "Sensor " + t.position;
+        const val = document.createElement("b");
+        put(val, num(typeof t.pressure_kpa === "number" ? t.pressure_kpa / 100 : null, "bar", 1));
+        const temp = document.createElement("span");
+        temp.textContent = num(t.temperature_c, "°C", 0) || "Temperature unavailable";
+        d.append(label, val, temp);
+        return d;
+      }));
+      return;
+    }
+    const box = document.createElement("div");
+    box.className = "tyre-empty";
+    box.appendChild(icon("tyre"));
+    const p = document.createElement("span");
+    p.textContent = tyres.supported === "unsupported"
+      ? "This model does not report tyre pressure to GAC."
+      : "No tyre readings in the latest report.";
+    box.appendChild(p);
+    grid.replaceChildren(box);
+  }
+
+  function renderHistory(sessions) {
+    const body = $("history-body");
+    if (!sessions.length) {
+      const tr = document.createElement("tr");
+      const td = document.createElement("td");
+      td.colSpan = 6; td.className = "empty";
+      td.textContent = "No charging seen yet. Sessions appear here when the car reports charging while this cockpit is open.";
+      tr.appendChild(td);
+      body.replaceChildren(tr);
+      return;
+    }
+    body.replaceChildren(...sessions.map((s) => {
+      const tr = document.createElement("tr");
+      const cell = (text) => {
+        const td = document.createElement("td");
+        put(td, text);
+        tr.appendChild(td);
+        return td;
+      };
+      cell(new Date(s.started_at).toLocaleString([], { month: "short", day: "numeric", hour: "2-digit", minute: "2-digit" }));
+      cell("Not reported").classList.add("na");   // AC/DC is not reported by GAC
+      cell("Not reported").classList.add("na");   // nor is energy delivered
+      const a = typeof s.start_soc_percent === "number" ? Math.round(s.start_soc_percent) + "%" : "?";
+      const z = typeof s.end_soc_percent === "number" ? Math.round(s.end_soc_percent) + "%" : "?";
+      cell(a + " → " + z);
+      cell(num(s.peak_power_kw, "kW", 1));
+      cell(s.ongoing ? "Charging" : s.ended_at ? "Ended" : "Unknown");
+      return tr;
+    }));
+  }
+
+  function renderCoverage(st) {
+    const has = (v) => v !== null && v !== undefined;
+    const rows = [
+      ["Battery SOC", has(st.battery.soc_percent)],
+      ["Reported range", has(st.range.reported_km)],
+      ["Charging power", has(st.charging.power_kw)],
+      ["Battery temperature", has(st.battery.battery_temp_c)],
+      ["12 V battery", has(st.battery.aux_voltage_v)],
+      ["Cabin temperature", has(st.climate.cabin_temp_c)],
+      ["Tyre pressure", st.tyres.items.length > 0],
+      ["Location", st.location.available],
+      ["Car consumption", has(st.trips.trip_consumption_kwh_100km)],
+      ["Battery health (SOH)", false],
+      ["Trip A / B, energy, regen", false],
+      ["Charge log, AC / DC type", false],
+      ["Target SOC, charge current", false],
+      ["Horn, flash, tailgate, sunroof", false],
+      ["Recirculation, defog", false],
+      ["Alerts, service schedule", false],
+    ];
+    $("coverage").replaceChildren(...rows.map(([label, ok]) => {
+      const li = document.createElement("li");
+      const a = document.createElement("span");
+      a.textContent = label;
+      const b = document.createElement("span");
+      b.className = ok ? "yes" : "no";
+      b.textContent = ok ? "In this report" : "Not available";
+      li.append(a, b);
+      return li;
+    }));
   }
 
   function renderClimate(st) {
@@ -524,26 +689,27 @@
     put($("cl-outside"), num(cl.outside_temp_c, "°C", 1));
     if (cl.target_temp_c !== null && cl.target_temp_c !== undefined && !state.tempTouched) state.temp = cl.target_temp_c;
     $("temp-value").textContent = state.temp.toFixed(1) + " °C";
-    kvRows($("kv-climate"), supported ? [
+    // Show only what the car reported; one row says the rest is unavailable instead of four empty rows.
+    const climateRows = [
       ["A/C", yn(cl.ac_on, "On", "Off")],
       ["Auto", yn(cl.auto, "On", "Off")],
       ["Fan strength", num(cl.fan_strength)],
       ["Air quality PM2.5", num(cl.pm25, "µg/m³", 0)],
-    ] : [["Climate", "Not supported by this vehicle"]]);
+    ];
+    const reported = climateRows.filter(([, v]) => v !== null);
+    const missing = climateRows.filter(([, v]) => v === null).map(([k]) => k);
+    if (missing.length) reported.push([missing.join(", "), null]);
+    kvRows($("kv-climate"), supported ? reported : [["Climate", "Not supported by this vehicle"]]);
   }
 
   function renderAccess(st) {
     const body = st.body;
     // feature(icon, label, text, ok, exposed): exposed=false means GAC does not expose the feature at all.
-    const feature = (icon, label, text, ok, exposed = true) => {
+    // feature(icon, label, text, ok, exposed): ok=false with a value means "needs attention" (open, unlocked).
+    const feature = (iconName, label, text, ok, exposed = true) => {
       const f = document.createElement("div");
-      f.className = "feature" + (!exposed ? " off" : ok ? " ok" : "");
-      const svgEl = document.createElementNS("http://www.w3.org/2000/svg", "svg");
-      svgEl.setAttribute("class", "ico");
-      svgEl.setAttribute("aria-hidden", "true");
-      const use = document.createElementNS("http://www.w3.org/2000/svg", "use");
-      use.setAttribute("href", "#i-" + icon);
-      svgEl.appendChild(use);
+      f.className = "feature" + (!exposed ? " off" : ok ? " ok" : text !== null ? " alert" : "");
+      const svgEl = icon(iconName);
       const name = document.createElement("span");
       name.textContent = label;
       const small = document.createElement("small");
@@ -559,13 +725,12 @@
       feature("window", "Windows", body.windows_open === null ? null : body.windows_open ? winsOpen + " open" : "All closed", body.windows_open === false),
       feature("tailgate", "Tailgate", yn(body.tailgate_open, "Open", "Closed"), body.tailgate_open === false),
       feature("sunroof", "Sunroof", body.sunroof_supported === "unsupported" ? null : yn(body.sunroof_open, "Open", "Closed"), body.sunroof_open === false),
-      feature("lights", "Lights", yn(body.lights_on, "On", "Off"), false),
+      feature("lights", "Lights", yn(body.lights_on, "On", "Off"), body.lights_on === false),
+      feature("car", "Bonnet", yn(body.hood_open, "Open", "Closed"), body.hood_open === false),
       feature("horn", "Horn", null, false, false),
-      feature("alert", "Flash", null, false, false),
     );
-    kvRows($("kv-body"), [
-      ["Bonnet", yn(body.hood_open, "Open", "Closed")],
-    ]);
+    setPill($("lock-pill"), yn(body.locked, "Locked", "Unlocked") || "Lock unknown",
+      body.locked === true ? "ok" : body.locked === false ? "warn" : null);
   }
 
   function renderLocation(st) {
@@ -608,6 +773,7 @@
     const apiStatus = d.gac_session.access_token_valid ? "Active"
       : d.gac_session.refresh_token_valid ? "Renews on next read" : "Expired";
     const healthy = d.signed_in && d.last_error === null;
+    $("term-live").classList.toggle("on", Boolean(healthy));
     setPill($("diag-pill"), healthy ? "Healthy" : d.signed_in ? "Check connection" : "Signed out",
       healthy ? "ok" : d.signed_in ? "warn" : null);
     kvRows($("kv-conn"), [
@@ -648,9 +814,13 @@
       const nearEnd = window.innerHeight + window.scrollY >= document.documentElement.scrollHeight - 4;
       if (nearEnd) current = NAV_SECTIONS[NAV_SECTIONS.length - 1];
       else {
+        // The section whose top is nearest above the header line; on a shared row the earlier one wins.
+        let best = -Infinity;
         NAV_SECTIONS.forEach((id) => {
           const el = $(id);
-          if (el && el.getBoundingClientRect().top <= 140) current = id;
+          if (!el) return;
+          const top = Math.round(el.getBoundingClientRect().top);
+          if (top <= 140 && top > best) { best = top; current = id; }
         });
       }
       setActiveNav(current);
@@ -683,6 +853,25 @@
       state.revealCoords = !state.revealCoords;
       if (state.status) renderLocation(state.status);
     });
+    document.querySelectorAll("[data-metric]").forEach((btn) => {
+      btn.addEventListener("click", () => setChartMetric(btn.dataset.metric));
+    });
+    $("btn-theme").addEventListener("click", () => {
+      setTheme(effectiveTheme(storedTheme()) === "dark" ? "light" : "dark");
+    });
+    document.querySelectorAll("[data-theme-choice]").forEach((btn) => {
+      btn.addEventListener("click", () => setTheme(btn.dataset.themeChoice));
+    });
+    const sheet = $("more-sheet"), more = $("btn-more");
+    const closeSheet = () => { sheet.classList.add("hidden"); more.setAttribute("aria-expanded", "false"); };
+    more.addEventListener("click", (ev) => {
+      ev.stopPropagation();
+      const open = !sheet.classList.toggle("hidden");
+      more.setAttribute("aria-expanded", String(open));
+    });
+    sheet.querySelectorAll("a").forEach((a) => a.addEventListener("click", closeSheet));
+    document.addEventListener("click", (ev) => { if (!sheet.contains(ev.target)) closeSheet(); });
+    document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeSheet(); });
     document.querySelectorAll("[data-range-mode]").forEach((btn) => {
       btn.addEventListener("click", () => setRangeMode(btn.dataset.rangeMode));
     });
@@ -709,9 +898,9 @@
 
   function setRangeMode(mode) {
     state.rangeMode = mode;
-    document.querySelectorAll("[data-range-mode]").forEach((btn) => {
-      btn.setAttribute("aria-checked", String(btn.dataset.rangeMode === mode));
-    });
+    const modeButtons = document.querySelectorAll("[data-range-mode]");
+    modeButtons.forEach((btn) => btn.setAttribute("aria-checked", String(btn.dataset.rangeMode === mode)));
+    $("range-mode-label").textContent = mode;
   }
 
   async function openVehicleChooser() {
@@ -781,7 +970,6 @@
     [["lock", "Lock doors"], ["unlock", "Unlock doors"], ["windows_close", "Close windows"], ["windows_open", "Open windows"]]
       .forEach(([a, t]) => { const r = cmdButton(body, a, t); if (r) bodyReasons.push(r); });
     if (!body.children.length) addNote(body, bodyReasons[0] || "Remote door and window control is not available.");
-    addNote(body, "Horn, flash, tailgate, sunroof and light controls are not exposed by the GAC integration.");
     state.tempRange = ranges.ac_temperature_range || [18, 32];
   }
 
@@ -1088,7 +1276,8 @@
     $("terminal-clear").addEventListener("click", () => $("terminal-output").replaceChildren());
     $("terminal-expand").addEventListener("click", () => {
       const expanded = $("terminal").classList.toggle("expanded");
-      $("terminal-expand").textContent = expanded ? "Collapse" : "Expand";
+      $("expand-icon").setAttribute("href", expanded ? "#i-collapse" : "#i-expand");
+      $("terminal-expand").setAttribute("aria-label", expanded ? "Collapse terminal" : "Expand terminal");
       $("terminal-expand").setAttribute("aria-expanded", String(expanded));
     });
     document.querySelectorAll("[data-cmd]").forEach((button) => {
@@ -1101,6 +1290,10 @@
    * ================================================================== */
   wireSignIn();
   onlineState();
+  if (window.matchMedia) {
+    const mq = window.matchMedia("(prefers-color-scheme: light)");
+    if (mq.addEventListener) mq.addEventListener("change", () => { if (storedTheme() === "auto") applyTheme("auto"); });
+  }
   if ("serviceWorker" in navigator) {
     window.addEventListener("load", () => navigator.serviceWorker.register("/sw.js", { scope: "/" }).catch(() => {}));
   }

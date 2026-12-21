@@ -87,7 +87,7 @@ class AppSession:
 
     def add_reading(self, point: dict, limit: int = 120) -> None:
         """Keep the last readings. A repeat of the newest reading (same car timestamp and values) is dropped."""
-        keys = ("vehicle_updated_at", "soc_percent", "range_km", "odometer_km")
+        keys = ("vehicle_updated_at", "soc_percent", "range_km", "odometer_km", "charging")
         if self.history and all(self.history[-1].get(k) == point.get(k) for k in keys):
             return
         self.history.append(point)

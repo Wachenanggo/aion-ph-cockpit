@@ -1,6 +1,6 @@
 # Project status
 
-_Last updated: 2026-12-19_
+_Last updated: 2026-12-21_
 
 ## Phases
 
@@ -40,3 +40,13 @@ _Last updated: 2026-12-19_
 ## Latest commit before this file
 
 68df2984ebcf50842b0c4f63fe2b6e9f8a571143
+
+## 2026-12-21 — v1.2.0 visual redesign
+
+* Light (white + green) and dark (teal) themes, Auto by default; one-line panel headers; consolidated
+  "Data coverage" list in Diagnostics instead of per-panel "not exposed" notes; redrawn vehicle illustration;
+  5-slot mobile nav with a "More" sheet.
+* New, from the car's own readings only: charging sessions observed this session, distance driven this session
+  (odometer delta), battery change this session, chart metric tabs (range / battery / consumption), and a
+  labelled "projected at 100 %" range.
+* Not validated against a real PH vehicle yet (unchanged): see the feature matrix above.

@@ -25,3 +25,13 @@
     data private).
 12. **iOS PWA** cannot receive background updates; the dashboard refreshes only while open (every 2 minutes,
     plus on return to the app).
+13. **Charts and charging history cover this session only.** GAC exposes no reading history or charge log, so the
+    Range & efficiency chart and the "Charging history" table are built from the live readings this cockpit took
+    while you were signed in (kept in server memory, max 120 readings, cleared on sign-out, vehicle switch or
+    restart). Charging sessions show start/end SOC and peak power as the car reported them; energy delivered and
+    AC/DC type are never filled in because GAC does not report them.
+14. **Range standard (NEDC / WLTP / DYN)** is a display label only. GAC does not say which standard the car's range
+    follows, and choosing one does not change any figure. "Projected at 100 %" is the car's own range divided by
+    its SOC (shown only at 10 % SOC or more) and is labelled as an estimate.
+15. **Appearance** follows the device (light: white and green; dark: teal) unless chosen in Settings. That choice
+    is the only thing stored in the browser (`localStorage` key `aion-ph-theme`).

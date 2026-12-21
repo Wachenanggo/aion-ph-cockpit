@@ -85,8 +85,13 @@ def test_index_has_ios_pwa_meta_and_no_inline_script():
 
 def test_frontend_never_stores_credentials():
     js = (STATIC / "app.js").read_text()
-    for forbidden in ("localStorage", "sessionStorage", "indexedDB", "document.cookie"):
+    for forbidden in ("sessionStorage", "indexedDB", "document.cookie"):
         assert forbidden not in js
+    # The only device storage is the appearance choice, under one fixed key, holding auto/light/dark.
+    uses = re.findall(r"localStorage\.(\w+)\(([^,)]*)", js)
+    assert uses, "theme preference should be remembered"
+    assert {(m, arg.strip()) for m, arg in uses} <= {("getItem", "THEME_KEY"), ("setItem", "THEME_KEY")}
+    assert 'const THEME_KEY = "aion-ph-theme";' in js
 
 
 def test_session_conflict_warning_shown_before_sign_in():

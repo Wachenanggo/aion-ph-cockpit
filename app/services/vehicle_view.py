@@ -72,6 +72,68 @@ def reading_point(status: VehicleStatus, fetched_at: float) -> dict[str, Any]:
         "odometer_km": status.odometer_km,
         "trip_consumption_kwh_100km": status.trip_consumption_kwh_100km,
         "battery_temp_c": status.battery_temp_c,
+        "charging": status.charging,
+        "charge_power_kw": status.charge_power_kw,
+    }
+
+
+def _num(v: Any) -> bool:
+    return isinstance(v, (int, float)) and not isinstance(v, bool)
+
+
+def projected_full_range(range_km: Any, soc: Any) -> dict[str, Any]:
+    """Scale the car's own range figure to 100 % SOC. A labelled estimate, never shown as the car's figure.
+
+    Below 10 % SOC the scaling magnifies rounding too much to be useful, so no estimate is given.
+    """
+    if not (_num(range_km) and _num(soc)) or soc < 10 or range_km <= 0:
+        return {"km": None, "basis": "car_reported_range_and_soc",
+                "reason": "Needs a reported range and SOC of 10 % or more."}
+    return {"km": round(range_km / soc * 100), "basis": "car_reported_range_and_soc", "reason": None}
+
+
+def observed_charge_sessions(history: list[dict[str, Any]]) -> list[dict[str, Any]]:
+    """Group consecutive readings in which the car said it was charging.
+
+    These are only what this cockpit saw while it was reading the car: not GAC's charge log.
+    Energy delivered and AC/DC type are not reported, so they are never filled in.
+    """
+    sessions: list[dict[str, Any]] = []
+    current: dict[str, Any] | None = None
+    for p in history:
+        if p.get("charging") is True:
+            powers = [p["charge_power_kw"]] if _num(p.get("charge_power_kw")) else []
+            if current is None:
+                current = {"started_at": p["fetched_at"], "last_seen_at": p["fetched_at"], "ended_at": None,
+                           "start_soc_percent": p.get("soc_percent"), "end_soc_percent": p.get("soc_percent"),
+                           "peak_power_kw": max(powers) if powers else None, "readings": 1, "ongoing": True,
+                           "charge_type": None, "energy_kwh": None}
+                sessions.append(current)
+            else:
+                current["last_seen_at"] = p["fetched_at"]
+                current["readings"] += 1
+                if _num(p.get("soc_percent")):
+                    current["end_soc_percent"] = p["soc_percent"]
+                if powers and (current["peak_power_kw"] is None or powers[0] > current["peak_power_kw"]):
+                    current["peak_power_kw"] = powers[0]
+        elif current is not None and p.get("charging") is False:
+            current["ended_at"] = p["fetched_at"]
+            current["ongoing"] = False
+            current = None
+        # charging is None: the car did not say; the session neither continues nor ends on that reading
+    return list(reversed(sessions))   # newest first
+
+
+def session_summary(history: list[dict[str, Any]]) -> dict[str, Any]:
+    """Facts measured across this session's readings, from the car's own odometer and SOC."""
+    odo = [p["odometer_km"] for p in history if _num(p.get("odometer_km"))]
+    soc = [p["soc_percent"] for p in history if _num(p.get("soc_percent"))]
+    return {
+        "readings": len(history),
+        "first_at": history[0]["fetched_at"] if history else None,
+        "last_at": history[-1]["fetched_at"] if history else None,
+        "distance_km": round(odo[-1] - odo[0], 1) if len(odo) >= 2 and odo[-1] >= odo[0] else None,
+        "soc_change_percent": round(soc[-1] - soc[0], 1) if len(soc) >= 2 else None,
     }
 
 
@@ -98,6 +160,8 @@ def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: s
             "reported_km": s.range_km,
             "standard": None,
             "standard_exposed": False,
+            # Labelled estimate: the car's own range scaled to 100 % SOC.
+            "projected_full": projected_full_range(s.range_km, s.soc),
         },
         "trips": {
             "trip_consumption_kwh_100km": s.trip_consumption_kwh_100km,
@@ -110,6 +174,7 @@ def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: s
         "history": {
             "points": list(history or []),
             "minimum_for_chart": 2,
+            "summary": session_summary(list(history or [])),
         },
         "alerts": {"available": False, "items": [], "reason": "The GAC integration does not expose alerts."},
         "service": {"available": False, "reason": "The GAC integration does not expose service intervals."},
@@ -137,6 +202,7 @@ def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: s
             # Schedule mode only (free / scheduled / loop). It does not say AC or DC.
             "charge_type": None,
             "session_history": NOT_EXPOSED,
+            "observed_sessions": observed_charge_sessions(list(history or [])),
             "window_start": s.charge_window_start,
             "window_stop": s.charge_window_stop,
         },

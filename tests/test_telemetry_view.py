@@ -11,7 +11,13 @@ import pytest
 
 from app._vendor.gac_connect.models import VehicleStatus
 from app.security.sessions import AppSession
-from app.services.vehicle_view import reading_point, status_payload
+from app.services.vehicle_view import (
+    observed_charge_sessions,
+    projected_full_range,
+    reading_point,
+    session_summary,
+    status_payload,
+)
 
 from .conftest import SAMPLE_REPORT
 
@@ -90,8 +96,11 @@ def test_history_points_hold_no_location_or_identifiers(browser):
 def test_range_is_reported_not_recalculated(browser):
     browser.sign_in()
     st = _live(browser)
-    assert st["range"] == {"reported_km": 296, "standard": None, "standard_exposed": False}
+    rng = st["range"]
+    assert (rng["reported_km"], rng["standard"], rng["standard_exposed"]) == (296, None, False)
     assert st["battery"]["range_km"] == 296
+    # The projection is a separate, labelled estimate; the reported figure is untouched.
+    assert rng["projected_full"]["basis"] == "car_reported_range_and_soc"
 
 
 def test_trips_a_b_and_reset_are_marked_not_exposed(browser):
@@ -137,3 +146,50 @@ def test_add_reading_keeps_values_as_given(soc):
     s = AppSession(id="x", csrf="y")
     s.add_reading({"vehicle_updated_at": 1, "soc_percent": soc * 100, "range_km": None, "odometer_km": None})
     assert s.history[0]["soc_percent"] == soc * 100
+
+
+def _pt(t, soc=None, charging=None, power=None, odo=None):
+    return {"fetched_at": t, "soc_percent": soc, "charging": charging, "charge_power_kw": power, "odometer_km": odo}
+
+
+def test_projected_full_range_is_a_plain_scaling_or_nothing():
+    assert projected_full_range(200, 50)["km"] == 400
+    assert projected_full_range(200, 5)["km"] is None          # too low to scale honestly
+    assert projected_full_range(None, 50)["km"] is None
+    assert projected_full_range(200, None)["km"] is None
+    assert projected_full_range(True, 50)["km"] is None        # bools are not numbers
+
+
+def test_observed_charge_sessions_group_consecutive_charging_readings():
+    hist = [_pt(1, 40, False), _pt(2, 41, True, 6.6), _pt(3, 50, True, 7.0), _pt(4, None, None),
+            _pt(5, 60, True, 6.9), _pt(6, 61, False), _pt(7, 61, True, None)]
+    sessions = observed_charge_sessions(hist)
+    assert len(sessions) == 2
+    newest, older = sessions
+    assert newest["ongoing"] is True and newest["started_at"] == 7 and newest["peak_power_kw"] is None
+    assert older["start_soc_percent"] == 41 and older["end_soc_percent"] == 60
+    assert older["started_at"] == 2 and older["last_seen_at"] == 5 and older["ended_at"] == 6
+    assert older["peak_power_kw"] == 7.0 and older["readings"] == 3 and older["ongoing"] is False
+    # Never invented: the car reports neither energy delivered nor AC/DC.
+    assert older["energy_kwh"] is None and older["charge_type"] is None
+
+
+def test_no_sessions_without_a_charging_reading():
+    assert observed_charge_sessions([_pt(1, 50, False), _pt(2, 50, None)]) == []
+    assert observed_charge_sessions([]) == []
+
+
+def test_session_summary_uses_odometer_and_soc_only():
+    s = session_summary([_pt(1, 70, odo=8000), _pt(2, None, odo=None), _pt(3, 64.5, odo=8032.4)])
+    assert s == {"readings": 3, "first_at": 1, "last_at": 3, "distance_km": 32.4, "soc_change_percent": -5.5}
+    one = session_summary([_pt(1, 70, odo=8000)])
+    assert one["distance_km"] is None and one["soc_change_percent"] is None
+    assert session_summary([])["first_at"] is None
+
+
+def test_status_payload_carries_observed_sessions_and_summary(browser):
+    browser.sign_in()
+    st = _live(browser, _report(0.70, 8000))
+    assert "observed_sessions" in st["charging"]
+    assert st["history"]["summary"]["readings"] == len(st["history"]["points"])
+    assert "charging" in st["history"]["points"][-1]

@@ -3,4 +3,4 @@
 Unofficial; not affiliated with or endorsed by GAC. Built on the MIT-licensed
 gac-connect library (vendored unmodified under ``app/_vendor``).
 """
-__version__ = "1.0.1"
+__version__ = "1.2.0"

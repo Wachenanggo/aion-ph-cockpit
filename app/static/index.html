@@ -3,7 +3,8 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#0B1215">
+<meta name="theme-color" content="#0B1215" media="(prefers-color-scheme: dark)">
+<meta name="theme-color" content="#F3F6F4" media="(prefers-color-scheme: light)">
 <meta name="description" content="Unofficial cockpit for GAC AION vehicles on Philippine accounts">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="mobile-web-app-capable" content="yes">
@@ -46,6 +47,15 @@
   <symbol id="i-alert" viewBox="0 0 24 24"><path d="M12 3l10 18H2z"/><path d="M12 10v5M12 18h.01"/></symbol>
   <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 4v11m-5-5l5 5 5-5M5 20h14"/></symbol>
   <symbol id="i-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></symbol>
+  <symbol id="i-sun" viewBox="0 0 24 24"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></symbol>
+  <symbol id="i-moon" viewBox="0 0 24 24"><path d="M20 14.5A8 8 0 1 1 9.5 4a6.5 6.5 0 0 0 10.5 10.5z"/></symbol>
+  <symbol id="i-more" viewBox="0 0 24 24"><circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/></symbol>
+  <symbol id="i-plug" viewBox="0 0 24 24"><path d="M9 3v5M15 3v5M6 8h12v3a6 6 0 0 1-12 0zM12 17v4"/></symbol>
+  <symbol id="i-tyre" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="4"/><path d="M12 3v5M12 16v5M3 12h5M16 12h5"/></symbol>
+  <symbol id="i-eye" viewBox="0 0 24 24"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/></symbol>
+  <symbol id="i-expand" viewBox="0 0 24 24"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></symbol>
+  <symbol id="i-collapse" viewBox="0 0 24 24"><path d="M9 4v5H4M15 4v5h5M9 20v-5H4M15 20v-5h5"/></symbol>
+  <symbol id="i-check" viewBox="0 0 24 24"><path d="M5 12.5l4.5 4.5L19 7"/></symbol>
   <symbol id="i-ban" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M5.6 5.6l12.8 12.8"/></symbol>
 </svg>
 
@@ -151,11 +161,10 @@
   <section id="view-dashboard" class="view hidden">
     <div class="app">
       <aside class="rail" aria-label="Vehicle and sections">
-        <button id="vehicle-switch" class="vehicle-select" type="button" aria-label="Vehicle. Choose another vehicle">
-          <svg class="ico" aria-hidden="true"><use href="#i-car"/></svg>
-          <span class="vehicle-select-text"><b id="rail-model">Your AION</b><small id="rail-plate">No vehicle selected</small></span>
-          <svg class="ico chev" aria-hidden="true"><use href="#i-chevron"/></svg>
-        </button>
+        <div class="rail-brand">
+          <span class="logo" aria-hidden="true"></span>
+          <span class="brand-text"><strong>AION PH Cockpit</strong><small>Your AION, Connected.</small></span>
+        </div>
         <nav class="nav" aria-label="Sections">
           <a href="#home" data-nav="home"><svg class="ico" aria-hidden="true"><use href="#i-home"/></svg><span>Home</span></a>
           <a href="#charging" data-nav="charging"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg><span>Charging</span></a>
@@ -165,9 +174,14 @@
           <a href="#location" data-nav="location"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg><span>Location</span></a>
           <a href="#reports" data-nav="reports"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Reports</span></a>
           <a href="#diagnostics" data-nav="diagnostics"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg><span>Diagnostics</span></a>
+          <a href="#terminal" data-nav="terminal"><svg class="ico" aria-hidden="true"><use href="#i-terminal"/></svg><span>Terminal</span></a>
           <a href="#settings" data-nav="settings"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span></a>
         </nav>
-        <p class="rail-foot">Unofficial · not affiliated with GAC</p>
+        <button id="vehicle-switch" class="vehicle-select" type="button" aria-label="Vehicle. Choose another vehicle">
+          <svg class="ico" aria-hidden="true"><use href="#i-car"/></svg>
+          <span class="vehicle-select-text"><b id="rail-model">Your AION</b><small id="rail-plate">No vehicle selected</small></span>
+          <svg class="ico chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+        </button>
       </aside>
 
       <div class="workspace">
@@ -179,19 +193,24 @@
           <div class="topbar-right">
             <span id="conn" class="conn conn-muted" role="status" aria-live="polite"><i class="dot" aria-hidden="true"></i><span id="conn-text">Starting…</span></span>
             <span id="signal" class="signal" role="img" aria-label="Connection: unknown"><i></i><i></i><i></i><i></i></span>
-            <span class="last-sync">Last sync <b id="header-sync">—</b></span>
-            <button id="btn-refresh" class="icon-btn" type="button" aria-label="Refresh vehicle status" title="Refresh">
-              <svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>
-            </button>
-            <a class="icon-btn" href="#diagnostics" aria-label="Alerts: see diagnostics" title="Alerts">
-              <svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg>
-            </a>
-            <a class="icon-btn" href="#settings" aria-label="Settings" title="Settings">
-              <svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg>
-            </a>
-            <a class="icon-btn" href="#settings" aria-label="Account and sign out" title="Account">
-              <svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>
-            </a>
+            <span class="last-sync">Synced <b id="header-sync">—</b></span>
+            <span class="topbar-actions">
+              <button id="btn-refresh" class="icon-btn" type="button" aria-label="Refresh vehicle status" title="Refresh">
+                <svg class="ico" aria-hidden="true"><use href="#i-refresh"/></svg>
+              </button>
+              <button id="btn-theme" class="icon-btn" type="button" aria-label="Switch to dark appearance" title="Appearance">
+                <svg class="ico" aria-hidden="true"><use id="theme-icon" href="#i-moon"/></svg>
+              </button>
+              <a class="icon-btn" href="#diagnostics" aria-label="Alerts and diagnostics" title="Alerts">
+                <svg class="ico" aria-hidden="true"><use href="#i-bell"/></svg>
+              </a>
+              <a class="icon-btn hide-sm" href="#settings" aria-label="Settings" title="Settings">
+                <svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg>
+              </a>
+              <a class="icon-btn hide-sm" href="#settings" aria-label="Account and sign out" title="Account">
+                <svg class="ico" aria-hidden="true"><use href="#i-user"/></svg>
+              </a>
+            </span>
           </div>
         </header>
 
@@ -202,171 +221,148 @@
           <div id="home" class="bento">
 
             <!-- Vehicle overview -->
-            <article id="vehicle-overview" class="panel hero">
-              <div class="panel-head">
+            <article id="vehicle-overview" class="panel hero" aria-labelledby="veh-name">
+              <header class="hero-head">
                 <div>
-                  <p class="eyebrow">AION · Connected vehicle</p>
-                  <h2 id="veh-name" class="panel-title">AION UT</h2>
-                  <p class="muted" id="veh-sub">Waiting for vehicle data</p>
+                  <p class="wordmark" aria-hidden="true">AION</p>
+                  <h2 id="veh-name" class="hero-title">AION UT</h2>
+                  <p class="muted small" id="veh-sub">Waiting for vehicle data</p>
                 </div>
-                <span id="vehicle-online" class="pill pill-muted">Status unknown</span>
-              </div>
-              <div class="hero-visual">
-                <svg class="car-art" viewBox="0 0 560 220" role="img" aria-label="Illustration of an AION UT">
-                  <path d="M75 143l24-45q9-17 33-22l72-14q30-6 59-6h86q27 0 48 17l52 43 36 11q17 5 20 23l2 17q1 12-13 15H65q-16-1-12-18l5-11q4-8 17-10z" fill="#17262B" stroke="#00AEB5" stroke-width="3"/>
-                  <path d="M147 96l66-17q25-6 51-6h77q18 0 31 11l34 31H129z" fill="#0D191D" stroke="#1F363D" stroke-width="2"/>
-                  <path d="M72 139h39m337 0h28" stroke="#00D8D6" stroke-width="6" stroke-linecap="round"/>
-                  <circle cx="153" cy="160" r="31" fill="#0B1215" stroke="#94A9AD" stroke-width="6"/>
-                  <circle cx="153" cy="160" r="12" fill="#1F363D"/>
-                  <circle cx="413" cy="160" r="31" fill="#0B1215" stroke="#94A9AD" stroke-width="6"/>
-                  <circle cx="413" cy="160" r="12" fill="#1F363D"/>
-                </svg>
-              </div>
-              <div class="hero-soc">
-                <svg class="soc-ring" viewBox="0 0 120 120" aria-hidden="true">
-                  <circle class="soc-track" cx="60" cy="60" r="52"/>
-                  <circle id="soc-arc" class="soc-arc" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
-                </svg>
-                <div class="soc-text" id="soc-label">
-                  <strong id="soc">—</strong><small>Battery SOC</small>
+                <span id="vehicle-online" class="pill">Status unknown</span>
+              </header>
+              <div class="hero-body">
+                <div class="hero-visual">
+                  <svg class="car-art" viewBox="0 0 600 236" role="img" aria-label="Side view illustration of a compact AION hatchback">
+                    <ellipse class="car-shadow" cx="300" cy="214" rx="252" ry="12"/>
+                    <path class="car-body" d="M70 184C58 182 54 170 56 156L60 142C62 132 70 126 84 123L180 108C200 104 214 96 228 86L262 66C274 59 288 56 302 56L438 56C456 56 468 62 478 72L512 104C522 112 534 118 540 128L546 150C548 166 544 180 532 184L478 184A48 48 0 0 0 382 184L220 184A48 48 0 0 0 124 184Z"/>
+                    <path class="car-roof" d="M262 66C274 59 288 56 302 56L438 56C456 56 468 62 478 72"/>
+                    <path class="car-glass" d="M216 108L264 73C272 67 282 64 292 64L436 64C450 64 460 69 468 78L494 106Z"/>
+                    <path class="car-line" d="M352 64V178M226 112L222 176M492 108L496 170M220 170H382"/>
+                    <path class="car-handle" d="M300 124H322M408 124H428"/>
+                    <path class="car-lamp" d="M64 140L108 131"/>
+                    <path class="car-tail" d="M534 122L544 142"/>
+                    <g class="car-wheel"><circle cx="172" cy="186" r="37"/><circle class="rim" cx="172" cy="186" r="23"/><circle class="hub" cx="172" cy="186" r="6"/></g>
+                    <g class="car-wheel"><circle cx="430" cy="186" r="37"/><circle class="rim" cx="430" cy="186" r="23"/><circle class="hub" cx="430" cy="186" r="6"/></g>
+                  </svg>
+                </div>
+                <div class="hero-soc">
+                  <div class="soc-gauge">
+                    <svg class="soc-ring" viewBox="0 0 120 120" aria-hidden="true">
+                      <circle class="soc-track" cx="60" cy="60" r="52"/>
+                      <circle id="soc-arc" class="soc-arc" cx="60" cy="60" r="52" stroke-dasharray="326.7" stroke-dashoffset="326.7"/>
+                    </svg>
+                    <div class="soc-text" id="soc-label"><strong id="soc">—</strong><small>Battery</small></div>
+                  </div>
+                  <div class="hero-range">
+                    <span class="label">Range · car reported</span>
+                    <span class="value"><b id="hero-range">—</b> km</span>
+                  </div>
                 </div>
               </div>
               <dl class="hero-metrics">
-                <div><dt>12 V battery</dt><dd id="metric-aux">—</dd></div>
-                <div><dt>Ambient</dt><dd id="metric-ambient">—</dd></div>
-                <div><dt>Traction battery</dt><dd id="metric-btemp">—</dd></div>
-                <div><dt>Odometer</dt><dd id="metric-odo">—</dd></div>
+                <div><dt><svg class="ico" aria-hidden="true"><use href="#i-battery"/></svg>12 V battery</dt><dd id="metric-aux">—</dd></div>
+                <div><dt><svg class="ico" aria-hidden="true"><use href="#i-thermo"/></svg>Ambient</dt><dd id="metric-ambient">—</dd></div>
+                <div><dt><svg class="ico" aria-hidden="true"><use href="#i-thermo"/></svg>Battery temp</dt><dd id="metric-btemp">—</dd></div>
+                <div><dt><svg class="ico" aria-hidden="true"><use href="#i-odo"/></svg>Odometer</dt><dd id="metric-odo">—</dd></div>
               </dl>
             </article>
 
-            <!-- Range & efficiency -->
-            <section id="range" class="panel range" aria-labelledby="range-title">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">Range &amp; efficiency</p>
-                  <h2 id="range-title" class="panel-title">Estimated range</h2>
-                </div>
-                <span class="pill pill-muted">Vehicle reported</span>
-              </div>
-              <div class="big-value"><strong id="range-big">—</strong><span>km</span></div>
-              <p class="hint" id="range-source">Waiting for vehicle data.</p>
-              <div class="segmented" role="radiogroup" aria-label="Range standard display preference">
-                <button type="button" role="radio" aria-checked="true" data-range-mode="WLTP">WLTP</button>
-                <button type="button" role="radio" aria-checked="false" data-range-mode="NEDC">NEDC</button>
-                <button type="button" role="radio" aria-checked="false" data-range-mode="DYN">DYN</button>
-              </div>
-              <p class="note">Display preference only. GAC does not expose which range standard the car uses, so choosing one does not change the reported figure.</p>
-              <h3 class="sub-title">Range over this session</h3>
-              <div class="chart-wrap">
-                <svg id="range-chart" class="chart hidden" viewBox="0 0 400 140" preserveAspectRatio="none" role="img" aria-label="Reported range over recent readings"></svg>
-                <p id="range-chart-empty" class="empty">Insufficient history</p>
-              </div>
-              <p class="note" id="range-chart-note">The chart needs at least two live readings. Readings are kept only for this signed-in session.</p>
-              <dl class="kv">
-                <div><dt>Efficiency coverage</dt><dd><span class="na">Unavailable</span></dd></div>
-                <div><dt>Car consumption (kWh/100 km)</dt><dd id="eff-avg">—</dd></div>
-              </dl>
-              <p class="note">Coverage needs energy and distance records, which the GAC integration does not expose.</p>
-            </section>
-
             <!-- Charging -->
             <section id="charging" class="panel charging" aria-labelledby="charging-title">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">Energy</p>
-                  <h2 id="charging-title" class="panel-title">Charging</h2>
-                </div>
-                <span id="charge-pill" class="pill pill-muted">Status unavailable</span>
+              <header class="panel-head">
+                <h2 id="charging-title"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg>Charging</h2>
+                <span id="charge-pill" class="pill">Unavailable</span>
+              </header>
+              <div class="charge-now">
+                <span class="label">Charging power</span>
+                <span class="value"><b id="charge-power">—</b></span>
               </div>
               <dl class="metric-row">
-                <div><dt>Power</dt><dd id="charge-power">—</dd></div>
                 <div><dt>Voltage</dt><dd id="charge-voltage">—</dd></div>
                 <div><dt>Current</dt><dd id="charge-current">—</dd></div>
-                <div><dt>Requested</dt><dd><span class="na">Not exposed</span></dd></div>
+                <div><dt>Time left</dt><dd id="charge-eta">—</dd></div>
               </dl>
               <dl class="kv">
-                <div><dt>Charge type (AC / DC)</dt><dd id="charge-type"><span class="na">Not reported</span></dd></div>
-                <div><dt>Time remaining</dt><dd id="charge-eta">—</dd></div>
-                <div><dt>Target SOC</dt><dd><span class="na">Not exposed</span></dd></div>
                 <div><dt>Connector</dt><dd id="charge-connector">—</dd></div>
                 <div><dt>Schedule mode</dt><dd id="charge-mode">—</dd></div>
+                <div><dt>AC / DC</dt><dd id="charge-type">—</dd></div>
+                <div><dt>Target SOC · requested current</dt><dd><span class="na">Not exposed</span></dd></div>
               </dl>
-              <div class="control-note">
-                <svg class="ico" aria-hidden="true"><use href="#i-ban"/></svg>
-                <p><b>Charging controls are disabled.</b> GAC's charging commands are not verified for this app, so current limits, target SOC, scheduling and starting a charge are not offered.</p>
-              </div>
-              <div class="row">
-                <button class="ghost" type="button" disabled>Charge now</button>
-                <button class="ghost" type="button" disabled>Schedule</button>
+              <p class="foot-note"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg>Monitor only. Charging commands are not verified for this car, so none are offered.</p>
+            </section>
+
+            <!-- Range & efficiency -->
+            <section id="range" class="panel range" aria-labelledby="range-title">
+              <header class="panel-head">
+                <h2 id="range-title"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg>Range &amp; efficiency</h2>
+                <div class="segmented" role="radiogroup" aria-label="Range standard label (display only)">
+                  <button type="button" role="radio" aria-checked="false" data-range-mode="NEDC">NEDC</button>
+                  <button type="button" role="radio" aria-checked="true" data-range-mode="WLTP">WLTP</button>
+                  <button type="button" role="radio" aria-checked="false" data-range-mode="DYN">DYN</button>
+                </div>
+              </header>
+              <div class="range-grid">
+                <div class="range-stats">
+                  <div class="stat">
+                    <span class="label">Estimated range · <span id="range-mode-label">WLTP</span> label</span>
+                    <span class="value xl"><b id="range-big">—</b> km</span>
+                    <span class="sub" id="range-source">Waiting for vehicle data.</span>
+                  </div>
+                  <dl class="kv compact">
+                    <div><dt>Projected at 100 %</dt><dd id="range-full">—</dd></div>
+                    <div><dt>Car consumption</dt><dd id="eff-avg">—</dd></div>
+                    <div><dt>Driven this session</dt><dd id="range-distance">—</dd></div>
+                    <div><dt>Efficiency coverage</dt><dd><span class="na">Unavailable</span></dd></div>
+                  </dl>
+                  <p class="foot-note">The standard label is a display preference: GAC does not say which standard the car's figure follows. “Projected” scales the car's range to a full battery.</p>
+                </div>
+                <div class="range-chart">
+                  <div class="chart-tabs" role="tablist" aria-label="Chart metric">
+                    <button type="button" role="tab" aria-selected="true" data-metric="range_km">Range</button>
+                    <button type="button" role="tab" aria-selected="false" data-metric="soc_percent">Battery</button>
+                    <button type="button" role="tab" aria-selected="false" data-metric="trip_consumption_kwh_100km">Consumption</button>
+                  </div>
+                  <div class="chart-frame">
+                    <div class="chart-y" aria-hidden="true"><span id="chart-max"></span><span id="chart-min"></span></div>
+                    <div class="chart-wrap">
+                      <svg id="range-chart" class="chart hidden" viewBox="0 0 400 160" preserveAspectRatio="none" role="img" aria-label="Reported range over this session's readings"></svg>
+                      <p id="range-chart-empty" class="empty">Insufficient history</p>
+                    </div>
+                    <div class="chart-x" aria-hidden="true"><span id="chart-start"></span><span id="chart-end"></span></div>
+                  </div>
+                  <p class="foot-note" id="range-chart-note">The chart needs two or more live readings from this session.</p>
+                </div>
               </div>
             </section>
 
             <!-- Battery -->
             <section id="battery" class="panel battery" aria-labelledby="battery-title">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">High voltage</p>
-                  <h2 id="battery-title" class="panel-title">Battery</h2>
-                </div>
-              </div>
+              <header class="panel-head">
+                <h2 id="battery-title"><svg class="ico" aria-hidden="true"><use href="#i-battery"/></svg>Battery</h2>
+              </header>
+              <svg class="soc-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="8"/><rect id="soc-bar-fill" class="fill" width="0" height="8"/></svg>
               <dl class="kv" id="kv-battery"></dl>
-            </section>
-
-            <!-- Tyres -->
-            <section id="tyres" class="panel tyres" aria-labelledby="tyres-title">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">Tyre monitoring</p>
-                  <h2 id="tyres-title" class="panel-title">TPMS</h2>
-                </div>
-                <span id="tpms-status" class="pill pill-muted">Checking</span>
-              </div>
-              <dl class="kv" id="kv-tyres"></dl>
-              <p class="note">Readings are listed by the sensor number GAC gives. Wheel corners are not shown because GAC does not confirm the mapping.</p>
-            </section>
-
-            <!-- Trips -->
-            <section id="trips" class="panel trips" aria-labelledby="trips-title">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">Driving</p>
-                  <h2 id="trips-title" class="panel-title">Trips</h2>
-                </div>
-              </div>
-              <ul class="trip-list">
-                <li><span class="trip-name"><svg class="ico" aria-hidden="true"><use href="#i-route"/></svg>Trip A</span><span class="na">Not exposed by GAC</span></li>
-                <li><span class="trip-name"><svg class="ico" aria-hidden="true"><use href="#i-route"/></svg>Trip B</span><span class="na">Not exposed by GAC</span></li>
-              </ul>
-              <dl class="kv">
-                <div><dt>Car consumption (kWh/100 km)</dt><dd id="trip-consumption">—</dd></div>
-                <div><dt>Energy used</dt><dd><span class="na">Not exposed</span></dd></div>
-                <div><dt>Regenerated energy</dt><dd><span class="na">Not exposed</span></dd></div>
-              </dl>
-              <p class="note">Trip records and their reset are not exposed by the GAC integration, so no reset control is offered.</p>
             </section>
 
             <!-- Climate -->
             <section id="climate" class="panel climate" aria-labelledby="climate-title">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">Cabin comfort</p>
-                  <h2 id="climate-title" class="panel-title">Climate control</h2>
-                </div>
-                <span id="climate-pill" class="pill pill-muted">—</span>
-              </div>
-              <dl class="metric-row">
-                <div><dt>Cabin</dt><dd id="cl-cabin">—</dd></div>
-                <div><dt>Target</dt><dd id="cl-target">—</dd></div>
-                <div><dt>Outside</dt><dd id="cl-outside">—</dd></div>
-              </dl>
+              <header class="panel-head">
+                <h2 id="climate-title"><svg class="ico" aria-hidden="true"><use href="#i-climate"/></svg>Climate</h2>
+                <span id="climate-pill" class="pill">—</span>
+              </header>
               <div class="temp-row" id="climate-controls">
                 <button class="round" id="temp-down" type="button" aria-label="Lower target temperature by half a degree">−</button>
-                <output id="temp-value" aria-live="polite">24.0 °C</output>
+                <div class="temp-read"><output id="temp-value" aria-live="polite">24.0 °C</output><small>Target</small></div>
                 <button class="round" id="temp-up" type="button" aria-label="Raise target temperature by half a degree">+</button>
               </div>
+              <dl class="metric-row three">
+                <div><dt>Cabin</dt><dd id="cl-cabin">—</dd></div>
+                <div><dt>Car target</dt><dd id="cl-target">—</dd></div>
+                <div><dt>Outside</dt><dd id="cl-outside">—</dd></div>
+              </dl>
               <div class="field-row">
                 <div>
-                  <label for="climate-minutes">Run duration</label>
+                  <label for="climate-minutes">Run for</label>
                   <select id="climate-minutes">
                     <option value="10">10 min</option>
                     <option value="15" selected>15 min</option>
@@ -380,71 +376,95 @@
                 </div>
               </div>
               <div class="action-grid" id="climate-buttons"></div>
-              <dl class="kv" id="kv-climate"></dl>
-              <p class="note">Recirculation and defogging are not exposed by GAC, so they are not shown as controls.</p>
+              <dl class="kv compact" id="kv-climate"></dl>
             </section>
 
             <!-- Vehicle access -->
             <section id="access" class="panel access" aria-labelledby="access-title">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">Access &amp; security</p>
-                  <h2 id="access-title" class="panel-title">Vehicle access</h2>
-                </div>
-              </div>
-              <div class="action-grid" id="body-buttons"></div>
+              <header class="panel-head">
+                <h2 id="access-title"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>Vehicle access</h2>
+                <span id="lock-pill" class="pill">—</span>
+              </header>
               <div class="feature-grid" id="feature-grid"></div>
-              <dl class="kv" id="kv-body"></dl>
+              <div class="action-grid" id="body-buttons"></div>
             </section>
 
-            <!-- Reports: charging history -->
-            <section id="reports" class="panel reports" aria-labelledby="reports-title">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">Reports</p>
-                  <h2 id="reports-title" class="panel-title">Charging history</h2>
-                </div>
+            <!-- Trips -->
+            <section id="trips" class="panel trips" aria-labelledby="trips-title">
+              <header class="panel-head">
+                <h2 id="trips-title"><svg class="ico" aria-hidden="true"><use href="#i-route"/></svg>Trips</h2>
+              </header>
+              <div class="stat">
+                <span class="label">Average consumption · car</span>
+                <span class="value"><b id="trip-consumption">—</b></span>
               </div>
-              <table class="history-table">
-                <caption class="sr-only">Charging sessions</caption>
-                <thead><tr><th scope="col">Date / time</th><th scope="col">Type</th><th scope="col">Energy</th><th scope="col">Start SOC</th><th scope="col">End SOC</th></tr></thead>
-                <tbody><tr><td colspan="5" class="empty">No charging sessions are available. GAC does not expose session history through this integration.</td></tr></tbody>
-              </table>
+              <dl class="kv compact">
+                <div><dt>Distance this session</dt><dd id="trip-distance">—</dd></div>
+                <div><dt>Battery change this session</dt><dd id="trip-soc">—</dd></div>
+                <div><dt>Trip A · Trip B</dt><dd><span class="na">Not exposed</span></dd></div>
+                <div><dt>Energy used · regenerated</dt><dd><span class="na">Not exposed</span></dd></div>
+              </dl>
+            </section>
+
+            <!-- Tyres -->
+            <section id="tyres" class="panel tyres" aria-labelledby="tyres-title">
+              <header class="panel-head">
+                <h2 id="tyres-title"><svg class="ico" aria-hidden="true"><use href="#i-tyre"/></svg>Tyres</h2>
+                <span id="tpms-status" class="pill">Checking</span>
+              </header>
+              <div class="tyre-grid" id="kv-tyres"></div>
             </section>
 
             <!-- Location -->
             <section id="location" class="panel location" aria-labelledby="location-title">
-              <div class="panel-head">
-                <div>
-                  <p class="eyebrow">Position</p>
-                  <h2 id="location-title" class="panel-title">Location</h2>
-                </div>
+              <header class="panel-head">
+                <h2 id="location-title"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg>Location</h2>
+              </header>
+              <div class="loc-card">
+                <svg class="ico loc-pin" aria-hidden="true"><use href="#i-pin"/></svg>
+                <p id="loc-summary">Waiting for vehicle data.</p>
               </div>
-              <p id="loc-summary" class="muted">Waiting for vehicle data.</p>
+              <dl class="kv compact" id="kv-location"></dl>
               <div class="row">
-                <button id="btn-loc-reveal" class="ghost" type="button" aria-expanded="false" disabled>Show coordinates</button>
+                <button id="btn-loc-reveal" class="ghost small" type="button" aria-expanded="false" disabled>Show coordinates</button>
               </div>
-              <dl class="kv" id="kv-location"></dl>
-              <p class="note">Coordinates are hidden by default and are redacted from the terminal and exports.</p>
+            </section>
+
+            <!-- Reports: charging history -->
+            <section id="reports" class="panel reports" aria-labelledby="reports-title">
+              <header class="panel-head">
+                <h2 id="reports-title"><svg class="ico" aria-hidden="true"><use href="#i-plug"/></svg>Charging history</h2>
+                <span class="pill">Observed this session</span>
+              </header>
+              <div class="table-scroll">
+                <table class="history-table">
+                  <caption class="sr-only">Charging sessions observed by this cockpit</caption>
+                  <thead><tr><th scope="col">Started</th><th scope="col">Type</th><th scope="col">Energy</th><th scope="col">SOC</th><th scope="col">Peak power</th><th scope="col">Status</th></tr></thead>
+                  <tbody id="history-body"><tr><td colspan="6" class="empty">No charging seen yet.</td></tr></tbody>
+                </table>
+              </div>
+              <p class="foot-note">Built from the car's own readings while this cockpit was open. GAC's charge log, energy delivered and AC/DC type are not exposed.</p>
             </section>
 
             <!-- Diagnostics -->
             <section id="diagnostics" class="panel diagnostics" aria-labelledby="diag-title">
-              <div class="panel-head">
+              <header class="panel-head">
+                <h2 id="diag-title"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg>Diagnostics &amp; capabilities</h2>
+                <span id="diag-pill" class="pill">—</span>
+              </header>
+              <div class="diag-grid">
                 <div>
-                  <p class="eyebrow">System</p>
-                  <h2 id="diag-title" class="panel-title">Diagnostics</h2>
+                  <h3 class="sub-title">Connection</h3>
+                  <dl class="kv compact" id="kv-conn"></dl>
+                  <div class="row">
+                    <button id="btn-reconnect" class="ghost small" type="button">Reconnect</button>
+                    <button id="btn-switch" class="ghost small hidden" type="button">Switch vehicle</button>
+                  </div>
                 </div>
-                <span id="diag-pill" class="pill pill-muted">—</span>
-              </div>
-              <dl class="kv" id="kv-conn"></dl>
-              <h3 class="sub-title">Alerts</h3>
-              <p class="muted">Not exposed by the GAC integration. No alerts are invented.</p>
-              <h3 class="sub-title">Service &amp; maintenance</h3>
-              <p class="muted">Not exposed by the GAC integration. No service dates are predicted.</p>
-              <div class="row">
-                <button id="btn-reconnect" class="ghost" type="button">Reconnect</button>
-                <button id="btn-switch" class="ghost hidden" type="button">Switch vehicle</button>
+                <div>
+                  <h3 class="sub-title">Data coverage</h3>
+                  <ul class="coverage" id="coverage"></ul>
+                </div>
               </div>
             </section>
           </div>
@@ -456,13 +476,15 @@
                 <svg class="ico" aria-hidden="true"><use href="#i-terminal"/></svg>
                 <div>
                   <h2 id="terminal-title">API terminal <span>(probe)</span></h2>
-                  <p class="hint">GAC Connect — Read-Only Vehicle API Inspector</p>
+                  <p class="small muted">GAC Connect — Read-Only Vehicle API Inspector</p>
                 </div>
               </div>
               <div class="terminal-status">
-                <span class="badge badge-ok">Read-only</span>
-                <span class="badge badge-live"><i class="dot" aria-hidden="true"></i>Live session</span>
-                <button id="terminal-expand" class="ghost small" type="button" aria-expanded="false" aria-controls="terminal-output">Expand</button>
+                <span class="badge badge-ok"><svg class="ico" aria-hidden="true"><use href="#i-lock"/></svg>Read-only</span>
+                <span id="term-live" class="badge badge-live"><i class="dot" aria-hidden="true"></i>Live session</span>
+                <button id="terminal-expand" class="icon-btn" type="button" aria-expanded="false" aria-controls="terminal-output" aria-label="Expand terminal" title="Expand">
+                  <svg class="ico" aria-hidden="true"><use id="expand-icon" href="#i-expand"/></svg>
+                </button>
                 <button id="terminal-clear" class="ghost small" type="button">Clear</button>
               </div>
             </div>
@@ -476,23 +498,19 @@
                   <input id="terminal-input" type="text" inputmode="text" autocapitalize="off" spellcheck="false" placeholder="help" aria-describedby="terminal-hint">
                   <button type="submit" class="primary small">Run</button>
                 </form>
-                <div class="terminal-foot">
-                  <span id="terminal-hint">Up/Down recalls previous commands. Read-only: no vehicle commands run here.</span>
-                </div>
+                <p class="foot-note" id="terminal-hint">Up / Down recalls previous commands. Read-only: no vehicle commands run here.</p>
               </div>
               <aside class="terminal-quick" aria-label="Quick commands">
-                <h3>Quick commands</h3>
+                <h3 class="sub-title">Quick commands</h3>
                 <div class="quick-grid">
-                  <button type="button" data-cmd="status">status</button>
-                  <button type="button" data-cmd="charging">charging</button>
-                  <button type="button" data-cmd="battery">battery</button>
-                  <button type="button" data-cmd="climate">climate</button>
-                  <button type="button" data-cmd="tyres">tyres</button>
-                  <button type="button" data-cmd="capabilities">capabilities</button>
-                  <button type="button" data-cmd="diagnostics">diagnostics</button>
-                  <button type="button" data-cmd="export">
-                    <svg class="ico" aria-hidden="true"><use href="#i-download"/></svg>export
-                  </button>
+                  <button type="button" data-cmd="status">status<svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+                  <button type="button" data-cmd="charging">charging<svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+                  <button type="button" data-cmd="battery">battery<svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+                  <button type="button" data-cmd="climate">climate<svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+                  <button type="button" data-cmd="tyres">tyres<svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+                  <button type="button" data-cmd="capabilities">capabilities<svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+                  <button type="button" data-cmd="diagnostics">diagnostics<svg class="ico" aria-hidden="true"><use href="#i-chevron"/></svg></button>
+                  <button type="button" data-cmd="export">export<svg class="ico" aria-hidden="true"><use href="#i-download"/></svg></button>
                 </div>
               </aside>
             </div>
@@ -500,25 +518,31 @@
 
           <!-- Settings -->
           <section id="settings" class="panel settings" aria-labelledby="settings-title">
-            <div class="panel-head">
-              <div>
-                <p class="eyebrow">Preferences</p>
-                <h2 id="settings-title" class="panel-title">Settings</h2>
-              </div>
-            </div>
+            <header class="panel-head">
+              <h2 id="settings-title"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg>Settings</h2>
+            </header>
             <div class="settings-grid">
               <div>
+                <h3 class="sub-title">Appearance</h3>
+                <div class="segmented" role="radiogroup" aria-label="Appearance">
+                  <button type="button" role="radio" aria-checked="true" data-theme-choice="auto">Auto</button>
+                  <button type="button" role="radio" aria-checked="false" data-theme-choice="light">Light</button>
+                  <button type="button" role="radio" aria-checked="false" data-theme-choice="dark">Dark</button>
+                </div>
+                <p class="foot-note">Auto follows your device. Only this choice is remembered on this device.</p>
+              </div>
+              <div>
                 <h3 class="sub-title">Account</h3>
-                <dl class="kv">
+                <dl class="kv compact">
                   <div><dt>Region</dt><dd>Philippines (PH)</dd></div>
                   <div><dt>Connection</dt><dd id="set-conn">—</dd></div>
                 </dl>
-                <div class="row"><button id="btn-logout" class="ghost hidden" type="button">Sign out of this cockpit</button></div>
+                <div class="row"><button id="btn-logout" class="ghost small hidden" type="button">Sign out of this cockpit</button></div>
               </div>
               <div>
                 <h3 class="sub-title">About</h3>
-                <p class="muted">Unofficial. Not affiliated with GAC. Built on the MIT-licensed <i>gac-connect</i> library.</p>
-                <p class="muted" id="version"></p>
+                <p class="muted small">Unofficial. Not affiliated with GAC. Built on the MIT-licensed <i>gac-connect</i> library.</p>
+                <p class="muted small" id="version"></p>
               </div>
             </div>
           </section>
@@ -531,13 +555,16 @@
       <a href="#charging" data-nav="charging"><svg class="ico" aria-hidden="true"><use href="#i-bolt"/></svg><span>Charge</span></a>
       <a href="#climate" data-nav="climate"><svg class="ico" aria-hidden="true"><use href="#i-climate"/></svg><span>Climate</span></a>
       <a href="#access" data-nav="access"><svg class="ico" aria-hidden="true"><use href="#i-car"/></svg><span>Vehicle</span></a>
+      <button id="btn-more" type="button" aria-expanded="false" aria-controls="more-sheet"><svg class="ico" aria-hidden="true"><use href="#i-more"/></svg><span>More</span></button>
+    </nav>
+    <div id="more-sheet" class="more-sheet hidden" role="dialog" aria-label="More sections">
       <a href="#trips" data-nav="trips"><svg class="ico" aria-hidden="true"><use href="#i-route"/></svg><span>Trips</span></a>
       <a href="#location" data-nav="location"><svg class="ico" aria-hidden="true"><use href="#i-pin"/></svg><span>Location</span></a>
       <a href="#reports" data-nav="reports"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span>Reports</span></a>
       <a href="#diagnostics" data-nav="diagnostics"><svg class="ico" aria-hidden="true"><use href="#i-pulse"/></svg><span>Diagnostics</span></a>
       <a href="#terminal" data-nav="terminal"><svg class="ico" aria-hidden="true"><use href="#i-terminal"/></svg><span>Terminal</span></a>
       <a href="#settings" data-nav="settings"><svg class="ico" aria-hidden="true"><use href="#i-gear"/></svg><span>Settings</span></a>
-    </nav>
+    </div>
   </section>
 </main>
 

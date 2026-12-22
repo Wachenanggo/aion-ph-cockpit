@@ -17,9 +17,9 @@
 7. **Capability-gated commands.** If GAC does not return the vehicle capability list, all remote buttons stay hidden
    (by design). Commands are "accepted" by GAC before the car acts; the app polls for the car's result for up to
    ~90 s, then reports "unknown" and asks you to refresh.
-8. **Not exposed:** horn, light flash, tailgate, sunroof, fridge, seat ventilation, charge scheduling/charge-now,
-   battery preconditioning, sterilisation, PIN-gated power commands, push notifications, trip history.
-   The Vehicle Access tiles show tailgate, sunroof and lights as status only; Horn & Flash stays disabled.
+8. **Not offered:** PIN-gated power commands, fridge, push notifications, trip history, editing departure plans (they
+   can be read). A charging schedule replaces the one saved in the car; with a schedule on, the car blocks AC charging
+   outside its window (DC fast charging starts regardless).
 9. **Tyre pressure:** the Aion UT does not report it; shown as "Not supported".
 10. **A/C state fields** depend on what the car reports; on some reports they show "Unavailable".
 11. **Location** is shown as coordinates with links to Google/Apple Maps; no embedded map (keeps CSP strict and

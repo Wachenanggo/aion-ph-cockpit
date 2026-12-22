@@ -71,3 +71,37 @@ def alerts_payload(page: Any, limit: int = 20) -> list[dict[str, Any]]:
         "message": sanitize(a.message) if a.message else None,
         "code": f"{a.source}/{a.object}/{a.reason}",
     } for a in alerts]
+
+
+def departure_plans_payload(data: Any, limit: int = 20) -> list[dict[str, Any]] | None:
+    """The saved departure plans as plain values, or None when no plan list can be recognised.
+
+    Only documented fields are used. Which weekday each bit of a plan's ``weeklyReservation``
+    means is not confirmed, so only "repeats or not" is reported.
+    """
+    plans = data
+    if isinstance(data, dict):
+        if "leaveTime" in data:
+            plans = [data]
+        else:
+            lists = [v for v in data.values() if isinstance(v, list)]
+            plans = next((v for v in lists if any(isinstance(p, dict) and "leaveTime" in p for p in v)),
+                         [] if lists and not any(lists) else None)
+    if not isinstance(plans, list):
+        return None
+    out = []
+    for p in plans[:limit]:
+        if not isinstance(p, dict):
+            continue
+        leave, weekly, active = p.get("leaveTime"), p.get("weeklyReservation"), p.get("active")
+        ok = type(leave) is int and 0 <= leave < 86400
+        name = p.get("configName")
+        out.append({
+            "name": sanitize(name)[:60] if isinstance(name, str) and name else None,
+            "leave_time": f"{leave // 3600:02d}:{leave // 60 % 60:02d}" if ok else None,
+            "repeats": weekly > 0 if type(weekly) is int else None,
+            "active": bool(active) if type(active) in (bool, int) and active in (0, 1) else None,
+        })
+    if plans and not any(p["leave_time"] or p["name"] for p in out):
+        return None
+    return out

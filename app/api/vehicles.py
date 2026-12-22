@@ -86,6 +86,15 @@ async def alerts(request: Request) -> dict:
         return await request.app.state.gac.alerts(s)
 
 
+@router.get("/vehicle/departure-plans")
+async def departure_plans(request: Request) -> dict:
+    """Read-only: the departure plans saved in the GAC app."""
+    s = current_session(request)
+    _api_limit(request, s)
+    async with s.lock:
+        return await request.app.state.gac.departure_plans(s)
+
+
 @router.get("/vehicle/features")
 async def features(request: Request, profile: str | None = None) -> dict:
     """Vehicle profile, detection and the capability registry (read-only)."""

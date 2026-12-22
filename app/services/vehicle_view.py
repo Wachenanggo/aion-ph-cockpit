@@ -245,6 +245,8 @@ def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: s
             "observed_sessions": observed_charge_sessions(list(history or [])),
             "window_start": s.charge_window_start,
             "window_stop": s.charge_window_stop,
+            "window_weekly": s.charge_weekly,      # Mon=1 … Sun=64
+            "window_until_soc": None if s.charge_end_type is None else s.charge_end_type == 1,
         },
         "body": {
             "locked": locked,

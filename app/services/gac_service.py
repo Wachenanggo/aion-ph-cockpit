@@ -12,6 +12,7 @@ import secrets
 import time
 from collections.abc import Callable
 from typing import Any
+from zoneinfo import ZoneInfo
 
 import aiohttp
 
@@ -203,7 +204,7 @@ class GacService:
         s.last_status, s.last_status_at, s.commands, s.history = None, None, {}, []
         s.capabilities = Capabilities(model=v.model)
         s.capability_ranges, s.capability_source = {}, "unavailable"
-        s.capability_raw, s.alerts_cache = None, None
+        s.capability_raw, s.alerts_cache, s.plans_cache = None, None, None
         await self._load_capabilities(s, v)
         return vehicle_summary(self.settings.session_secret, v)
 
@@ -308,6 +309,25 @@ class GacService:
         s.alerts_cache = (now, items)
         return {"available": True, "state": "ok", "read_at": int(now * 1000), "items": items}
 
+    async def departure_plans(self, s: AppSession, *, max_age: float = 300.0) -> dict[str, Any]:
+        """The departure plans saved in the GAC app, read only when asked. Read-only: nothing is changed."""
+        v = self._selected(s)
+        now = time.time()
+        if s.plans_cache is not None and now - s.plans_cache[0] < max_age:
+            return {"available": True, "read_at": int(s.plans_cache[0] * 1000), "items": s.plans_cache[1]}
+        try:
+            items = probe.departure_plans_payload(await s.client.get_departure_plans(v.vin))
+        except (GacError, aiohttp.ClientError, TimeoutError) as err:
+            # Reported in the answer only: a refusal here says nothing about the vehicle session.
+            s.plans_cache = None
+            return {"available": False, "read_at": None, "items": [],
+                    "reason": map_gac_error(err, during="departure plans").message}
+        if items is None:
+            return {"available": False, "read_at": None, "items": [],
+                    "reason": "GAC answered in a form this cockpit does not recognise."}
+        s.plans_cache = (now, items)
+        return {"available": True, "read_at": int(now * 1000), "items": items}
+
     # ---- vehicle profile and feature registry ------------------------------
     async def features(self, s: AppSession, profile_id: Any) -> dict[str, Any]:
         """Detection, the chosen profile and the capability registry for the selected vehicle.
@@ -348,6 +368,8 @@ class GacService:
                            extra={"warning": action.warning})
         try:
             kwargs = command_policy.validate_params(action, params, s.capability_ranges)
+            if action.name == "charge_schedule":
+                command_policy.check_window(kwargs, ZoneInfo(s.client.timezone))
         except ValueError as err:
             raise AppError(422, "invalid_parameters", str(err)[:200]) from None
         if s.command_lock.locked():

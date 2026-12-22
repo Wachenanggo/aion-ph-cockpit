@@ -65,6 +65,7 @@ class AppSession:
     capability_source: str = "unavailable"  # vehicle_list | unavailable
     capability_raw: dict | None = None     # the car's capability reply as read, for the probe only
     alerts_cache: tuple[float, list] | None = None   # (read at, sanitized alerts)
+    plans_cache: tuple[float, list] | None = None    # (read at, departure plans)
     last_status: Any = None
     last_status_at: float | None = None    # wall clock of the last successful live read
     last_position: dict | None = None

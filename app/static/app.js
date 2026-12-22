@@ -25,7 +25,7 @@
     features: null,
     act: null, actTimer: null,   // the button whose command is in flight, and its phase
     signal: {}, cmdSeq: 0,   // horn/flash started from this page; newest command wins
-    temp: 24.0, tempTouched: false, tempRange: [18, 32], fan: null, fanTouched: false,
+    temp: 24.0, tempTouched: false, tempRange: [18, 32], fan: null, fanTouched: false, days: 0, schedTouched: false,
     timer: null, clock: null, busy: false, cmdTimer: null, cmdBoxTimer: null,
     chartMetric: "range_km", revealCoords: false, wired: false, booted: false,
   };
@@ -218,7 +218,7 @@
    * ================================================================== */
   // The release this script belongs to. If the server runs a newer one, this page is a leftover
   // copy: load the current page once. The ?r= marker stops a loop if the reload still lands here.
-  const APP_VERSION = "1.4.5";
+  const APP_VERSION = "1.5.0";
   function reloadIfOutdated(serverVersion) {
     const params = new URLSearchParams(window.location.search);
     if (!serverVersion || serverVersion === APP_VERSION) {
@@ -422,6 +422,8 @@
    * ================================================================== */
   async function enterDashboard(vehicle) {
     state.signal = {}; state.fan = null; state.fanTouched = false;
+    state.days = 0; state.schedTouched = false; $("sched-start").value = ""; $("sched-stop").value = ""; $("sched-end").value = "time";
+    $("plans").replaceChildren();
     setAct(null, null);
     clearTimeout(state.cmdTimer); state.cmdTimer = null; state.cmdSeq += 1;
     state.vehicle = vehicle || state.vehicle;
@@ -876,15 +878,20 @@
     const body = st.body;
     const tile = accTile;
     const locked = body.locked;
-    const doorsOpen = Object.values(body.doors).filter((v) => v === true).length;
-    const winsOpen = Object.values(body.windows).filter((v) => v === true).length;
+    const NAMES = { front_left: "Front left", front_right: "Front right", rear_left: "Rear left", rear_right: "Rear right" };
+    const openText = (parts) => {
+      const open = Object.keys(NAMES).filter((k) => parts[k] === true).map((k) => NAMES[k]);
+      return open.length ? open.join(", ") + " open" : "Open";
+    };
     $("feature-grid").replaceChildren(
       tile("lock", "Lock", yn(locked, "Locked", "Unlocked"), locked === true ? "ok" : null, "lock"),
       tile("unlock", "Unlock", locked === false ? "Unlocked" : "Tap to unlock", locked === false ? "warn" : null, "unlock"),
-      tile("window", "Windows", body.windows_open === null ? null : body.windows_open ? winsOpen + " open" : "All closed",
+      tile("window", "Windows", body.windows_open === null ? null : body.windows_open ? openText(body.windows) : "All closed",
         body.windows_open ? "warn" : body.windows_open === false ? "ok" : null, body.windows_open ? "windows_close" : "windows_open"),
-      tile("car", "Doors", body.doors_open === null ? null : body.doors_open ? doorsOpen + " open" : "All closed",
+      tile("car", "Doors", body.doors_open === null ? null : body.doors_open ? openText(body.doors) : "All closed",
         body.doors_open ? "warn" : body.doors_open === false ? "ok" : null),
+      tile("car", "Hood", yn(body.hood_open, "Open", "Closed"), body.hood_open ? "warn" : body.hood_open === false ? "ok" : null),
+      tile("bolt", "Car power", yn(st.power_on, "On", "Off"), null),
       tile("tailgate", "Tailgate", yn(body.tailgate_open, "Open", "Closed"), body.tailgate_open ? "warn" : null,
         body.tailgate_open ? "tailgate_close" : "tailgate_open"),
       tile("sunroof", "Sunroof", body.sunroof_supported === "unsupported" ? "Not fitted" : yn(body.sunroof_open, "Open", "Closed"),
@@ -1104,6 +1111,8 @@
       $("profile-dialog").close();
       await loadFeatures();
     });
+    bindSchedule();
+    $("btn-plans").addEventListener("click", loadPlans);
     $("btn-auth-retry").addEventListener("click", () => loadAlerts());
     $("btn-auth-signin").addEventListener("click", async () => {
       try { await api("/api/auth/logout", { method: "POST", body: {} }); } catch (e) { /* ignore */ }
@@ -1162,7 +1171,10 @@
     b.textContent = text;
     if (info.confirm) b.classList.add("consequential");
     markAct(b, action);
-    b.addEventListener("click", () => sendCommand(action, info, extraParams ? extraParams() : undefined));
+    b.addEventListener("click", () => {
+      const params = extraParams ? extraParams() : undefined;
+      if (params !== null) sendCommand(action, info, params);   // null: the form is not complete
+    });
     container.appendChild(b);
     return null;
   }
@@ -1195,6 +1207,92 @@
     renderExtras();
   }
 
+  // Charging schedule. The form starts from what the car reports and is sent only by its button.
+  const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];   // bit 0 … bit 6
+  function daysText(mask) {
+    if (mask === 127) return "every day";
+    return DAYS.filter((_, i) => mask & (1 << i)).join(", ");
+  }
+  function windowText(start, stop, untilSoc) {
+    return start + (untilSoc ? " until the car's charge limit" : " to " + stop + (stop <= start ? " (next day)" : ""));
+  }
+  function savedSchedule(c) {
+    if (!c.window_start || (!c.window_stop && !c.window_until_soc)) return null;
+    const when = c.mode === "loop" && c.window_weekly ? ", " + daysText(c.window_weekly) : c.mode === "scheduled" ? ", once" : "";
+    return windowText(c.window_start, c.window_stop, c.window_until_soc === true) + when +
+      (c.mode === "free" ? " (not in use: the car charges whenever plugged in)" : "");
+  }
+  function scheduleParams() {
+    const start = $("sched-start").value, stop = $("sched-stop").value, soc = $("sched-end").value === "soc";
+    if (!start || (!soc && !stop)) { toast(soc ? "Choose a start time first." : "Choose a start and a stop time first."); return null; }
+    if (!soc && start === stop) { toast("Start and stop must be different times."); return null; }
+    const p = { start: start.slice(0, 5), weekly: state.days, until_soc: soc };
+    if (!soc) p.stop = stop.slice(0, 5);
+    return p;
+  }
+  function scheduleText(p) {
+    return "Charge " + windowText(p.start, p.stop, p.until_soc) + ", " +
+      (p.weekly ? "repeating " + daysText(p.weekly) : "one time only") + ". Philippine car time.";
+  }
+  function renderSchedule() {
+    const c = state.status && state.status.charging;
+    const saved = c ? savedSchedule(c) : null;
+    $("sched-now").textContent = saved || "No saved times reported";
+    if (saved && !state.schedTouched) {
+      $("sched-start").value = c.window_start;
+      $("sched-stop").value = c.window_until_soc ? "" : c.window_stop;
+      $("sched-end").value = c.window_until_soc ? "soc" : "time";
+      state.days = c.mode === "scheduled" ? 0 : c.window_weekly || 0;
+    }
+    const info = action("charge_schedule");
+    $("sched-form").classList.toggle("hidden", !info || info.state !== "available");
+    const box = $("sched-buttons");
+    box.replaceChildren();
+    const reason = cmdButton(box, "charge_schedule", "Save schedule to car", scheduleParams);
+    if (reason) addNote(box, reason);
+    renderScheduleForm();
+  }
+  function renderScheduleForm() {
+    const soc = $("sched-end").value === "soc";
+    $("sched-stop-label").classList.toggle("hidden", soc);
+    $("sched-days").querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", String(Boolean(state.days & (1 << i)))));
+    const start = $("sched-start").value, stop = $("sched-stop").value;
+    $("sched-summary").textContent = !start || (!soc && !stop) ? "Choose the times. Pick days to repeat, or no day for one time only."
+      : scheduleText({ start, stop, until_soc: soc, weekly: state.days });
+  }
+  function bindSchedule() {
+    const touched = () => { state.schedTouched = true; renderScheduleForm(); };
+    ["sched-start", "sched-stop", "sched-end"].forEach((id) => {
+      $(id).addEventListener("input", touched);
+      $(id).addEventListener("change", touched);
+    });
+    $("sched-days").replaceChildren(...DAYS.map((d, i) => {
+      const b = el("button", null, d);
+      b.type = "button";
+      b.addEventListener("click", () => { state.days ^= 1 << i; touched(); });
+      return b;
+    }));
+  }
+
+  // Departure plans saved in the GAC app: one read when asked, display only.
+  async function loadPlans() {
+    const box = $("plans"), btn = $("btn-plans");
+    btn.disabled = true;
+    box.replaceChildren(el("p", "micro", "Reading…"));
+    try {
+      const r = await api("/api/vehicle/departure-plans");
+      if (!r.available) box.replaceChildren(el("p", "micro", "Not available: " + r.reason));
+      else if (!r.items.length) box.replaceChildren(el("p", "micro", "GAC reports no saved departure plans."));
+      else {
+        const dl = el("dl", "kv compact");
+        kvRows(dl, r.items.map((p) => [p.name || "Plan", [p.leave_time, p.repeats === null ? null : p.repeats ? "repeating" : "once",
+          p.active === null ? null : p.active ? "on" : "off"].filter(Boolean).join(" · ") || null]));
+        box.replaceChildren(dl, el("p", "micro", "View only. Change plans in the GAC app."));
+      }
+    } catch (e) { box.replaceChildren(el("p", "micro", "Not available: " + e.message)); }
+    btn.disabled = false;
+  }
+
   function confirmDialog(info, params) {
     return new Promise((resolve) => {
       const d = $("confirm-dialog");
@@ -1203,6 +1301,9 @@
       if (params && params.temperature !== undefined) {
         text += ` Temperature ${params.temperature.toFixed(1)} °C` + (params.minutes ? `, ${params.minutes} minutes` : "") +
           (params.fan_speed ? `, fan ${params.fan_speed}` : "") + ".";
+      }
+      if (params && params.start !== undefined) {
+        text += " " + scheduleText(params) + (params.weekly || params.until_soc ? "" : " If it is already past the start time, charging starts within about a minute.");
       }
       if (params && params.level !== undefined) text += params.level === 0 ? " Ventilation off." : ` Ventilation level ${params.level}.`;
       if (params && params.blowing_mode !== undefined) text += ` Airflow ${params.blowing_mode}.`;
@@ -1288,6 +1389,7 @@
         cmdBox(label + ": " + (r.detail || r.state));
         logCommand(label, r.state + (r.code ? " · code " + r.code : "") + (r.detail ? " · " + r.detail : ""),
           r.state === "succeeded" ? "ok" : "err");
+        if (r.state === "succeeded" && action === "charge_schedule") state.schedTouched = false;   // show the car's own times again
         if (r.state === "succeeded") toast(label + " confirmed by the vehicle.", true);
         else toast(label + ": " + (r.detail || r.state));
         if (r.state === "failed") setSignal(action, action.endsWith("_off"));   // it did not take effect
@@ -1497,6 +1599,7 @@
     [["charge_now", "Charge now"], ["charge_resume", "Resume schedule"], ["charger_unlock", "Unlock connector"]]
       .forEach(([a, t]) => { const r = cmdButton(box, a, t); if (r) reasons.push(r); });
     if (!box.children.length) addNote(box, reasons[0] || "No charging controls are listed for this car.");
+    renderSchedule();
     const limit = feature("charge_current_limit");
     $("charge-limit-note").textContent = limit ? "Not available" : "Read-only";
     $("charge-limit-note").title = limit ? limit.note : "";
@@ -1674,6 +1777,7 @@
       ["Time remaining", (s) => minutesText(s.charging.estimated_minutes_remaining)],
       ["Plugged in", (s) => yn(s.charging.plugged_in, "yes", "no")],
       ["Schedule mode", (s) => MODE_TEXT[s.charging.mode] || null],
+      ["Saved times", (s) => savedSchedule(s.charging)],
       ["Charge type (AC/DC)", () => null],
     ],
     battery: [

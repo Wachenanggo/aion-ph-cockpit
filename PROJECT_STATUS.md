@@ -128,3 +128,10 @@ _Last updated: 2026-12-21_
 - Recirculate (fresh air / recirculate, only while the A/C runs), Auto and Sterilise can be pressed, each through the
   normal confirmation. Sterilise moved out of More climate controls. Defog and Max Cool have no command.
 - Confirmed by the owner's car in the server log: horn_off, flash_on/off, climate_on/off, charge_now (code 0).
+
+## 2026-12-22 — v1.5.0 charging schedule and missing displays
+
+- Charging: set start, stop (or the car's charge limit) and repeat days, or one time only. Confirmed, validated on the
+  server and sent with the library's `set_charge_window`. The saved times shown are the ones the car reports.
+- Vehicle Access: hood, car power, and which door or window is open. Trips: departure plans, read when asked, view only.
+- Simulated replies only: neither the schedule nor the departure plans have been tried on the owner's car.

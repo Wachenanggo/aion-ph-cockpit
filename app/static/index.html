@@ -14,8 +14,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/styles.css?v=1.4.5">
-<script src="/static/app.js?v=1.4.5" defer></script>
+<link rel="stylesheet" href="/static/styles.css?v=1.5.0">
+<script src="/static/app.js?v=1.5.0" defer></script>
 </head>
 <body>
 <!-- Icon sprite: one set of stroke icons, referenced with <use>. -->
@@ -319,6 +319,25 @@
                 <div class="foot-chip"><svg class="ico" aria-hidden="true"><use href="#i-plug"/></svg><span><b>Connector</b><small id="charge-connector">—</small></span></div>
                 <div class="foot-chip"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg><span><b>Current limit</b><small id="charge-limit-note">Read-only</small></span></div>
               </div>
+              <div class="sched" id="sched" role="group" aria-labelledby="sched-title">
+                <h3 id="sched-title">Charging schedule</h3>
+                <p class="sched-now">In the car now: <b id="sched-now">—</b></p>
+                <div id="sched-form" class="hidden">
+                  <div class="field-row three">
+                    <label for="sched-start">Start at <input id="sched-start" type="time"></label>
+                    <label for="sched-end">Stop
+                      <select id="sched-end">
+                        <option value="time">At a set time</option>
+                        <option value="soc">At the car's charge limit</option>
+                      </select>
+                    </label>
+                    <label for="sched-stop" id="sched-stop-label">Stop at <input id="sched-stop" type="time"></label>
+                  </div>
+                  <div class="days" id="sched-days" role="group" aria-label="Repeat on"></div>
+                  <p class="micro" id="sched-summary"></p>
+                </div>
+                <div class="action-grid" id="sched-buttons"></div>
+              </div>
               <details class="more" id="charge-more">
                 <summary>Charging controls</summary>
                 <div class="action-grid" id="charge-buttons"></div>
@@ -369,6 +388,8 @@
                 <div><dt>Driven this session</dt><dd id="trip-distance">—</dd></div>
                 <div><dt>SOC change this session</dt><dd id="trip-soc">—</dd></div>
               </dl>
+              <button class="link-btn" type="button" id="btn-plans"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Read departure plans</button>
+              <div id="plans" class="plans" aria-live="polite"></div>
               <button class="link-btn" type="button" data-probe="find trip"><svg class="ico" aria-hidden="true"><use href="#i-terminal"/></svg>Probe the car for trip fields</button>
             </section>
 

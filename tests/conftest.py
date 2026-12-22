@@ -175,6 +175,9 @@ class FakeClient:
 
     instances: list[FakeClient] = []
 
+    timezone = "Asia/Manila"
+    plans: Any = []
+
     def __init__(self, region: str, http: Any, store: Any = None, *, app_version: str | None = None) -> None:
         self.region = region
         self.store = store
@@ -268,6 +271,15 @@ class FakeClient:
 
     async def charge_now(self, vin, **kw):
         return await self._cmd("charge_now", vin, **kw)
+
+    async def set_charge_window(self, vin, start, stop, **kw):
+        return await self._cmd("set_charge_window", vin, start=start, stop=stop, **kw)
+
+    async def get_departure_plans(self, vin):
+        self.calls.append(("get_departure_plans", vin))
+        if isinstance(self.plans, Exception):
+            raise self.plans
+        return self.plans
 
     async def resume_schedule(self, vin, **kw):
         return await self._cmd("resume_schedule", vin, **kw)

@@ -11,9 +11,12 @@ Nothing in this module sends anything; it validates and describes.
 from __future__ import annotations
 
 from dataclasses import dataclass
+from datetime import datetime
 from typing import Any
+from zoneinfo import ZoneInfo
 
 from .._vendor.gac_connect import commands as lib_commands
+from .._vendor.gac_connect import vehicle as lib_vehicle
 from .._vendor.gac_connect.capabilities import Capabilities, Support
 
 
@@ -79,6 +82,9 @@ ACTIONS: dict[str, Action] = {a.name: a for a in (
            "The car charges whenever it is plugged in, ignoring its saved window until you resume the schedule."),
     Action("charge_resume", "charge-resume", "charge_control", True, "Resume charging schedule",
            "The car returns to the charging window it last reported."),
+    Action("charge_schedule", "charge-schedule", "charge_control", True, "Save charging schedule",
+           "This replaces the schedule saved in the car. Outside the chosen time the car does not charge from an "
+           "AC charger, even when plugged in, until you press Charge now."),
 )}
 
 TRUSTED_SOURCES = {"vehicle_equipment", "confirmed_command"}
@@ -128,7 +134,8 @@ def validate_params(action: Action, params: Any, ranges: dict[str, tuple[int, ..
     allowed = {"climate_on": {"temperature", "minutes"}, "climate_temperature": {"temperature"},
                "climate_fan": {"temperature", "minutes", "fan_speed"},
                "climate_manual": {"temperature", "minutes", "fan_speed", "blowing_mode", "cycling_mode",
-                                  "compressor"}}.get(action.name, set())
+                                  "compressor"},
+               "charge_schedule": {"start", "stop", "weekly", "until_soc"}}.get(action.name, set())
     if action.name.startswith("seat_"):
         allowed = {"level"}
     extra = set(params) - allowed
@@ -170,6 +177,21 @@ def validate_params(action: Action, params: Any, ranges: dict[str, tuple[int, ..
         if type(compressor) is not bool:
             raise ValueError("compressor must be true or false")
         out["compressor"] = compressor
+    if action.name == "charge_schedule":
+        until_soc = params.get("until_soc", False)
+        if type(until_soc) is not bool:
+            raise ValueError("until_soc must be true or false")
+        weekly = params.get("weekly", 0)
+        if type(weekly) is not int:
+            raise ValueError("weekly must be an integer from 0 to 127")
+        if until_soc and params.get("stop") is not None:
+            raise ValueError("a stop time cannot be combined with charging to the car's limit")
+        out["start"] = lib_vehicle.validate_clock(params.get("start"))
+        out["stop"] = None if until_soc else lib_vehicle.validate_clock(params.get("stop"))
+        if out["start"] == out["stop"]:
+            raise ValueError("start and stop must differ")
+        out["weekly"] = lib_vehicle.validate_weekly(weekly)
+        out["until_soc"] = until_soc
     if action.name.startswith("seat_"):
         lvl = params.get("level")
         levels = (0, *(ranges.get(f"{action.feature}_levels") or ()))
@@ -184,6 +206,12 @@ def validate_params(action: Action, params: Any, ranges: dict[str, tuple[int, ..
 _CATALOG_ONLY = frozenset({"tailgate_open", "tailgate_close", "sunroof_open", "sunroof_close", "horn_on", "horn_off",
                            "flash_on", "flash_off", "sterilisation_on", "sterilisation_off", "ventilate_on",
                            "ventilate_off", "precondition_on", "precondition_off", "charger_unlock"})
+
+
+def check_window(kwargs: dict[str, Any], tz: ZoneInfo, now: datetime | None = None) -> None:
+    """Raise ValueError when the library could not build this window now (a one-time window about to end)."""
+    lib_vehicle.window_operation(kwargs["start"], kwargs["stop"], tz, weekly=kwargs["weekly"],
+                                 until_soc=kwargs["until_soc"], now=now)
 
 
 async def dispatch(client: Any, action: Action, vin: str, kwargs: dict[str, Any]) -> Any:
@@ -208,6 +236,9 @@ async def dispatch(client: Any, action: Action, vin: str, kwargs: dict[str, Any]
         return await client.charge_now(vin)
     if action.name == "charge_resume":
         return await client.resume_schedule(vin)
+    if action.name == "charge_schedule":
+        return await client.set_charge_window(vin, kwargs["start"], kwargs["stop"], weekly=kwargs["weekly"],
+                                              until_soc=kwargs["until_soc"])
     if action.name in _CATALOG_ONLY:
         return await client.command(vin, ACTIONS[action.name].command)
     if action.name == "lock":

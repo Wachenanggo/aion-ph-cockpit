@@ -31,9 +31,10 @@
     while you were signed in (kept in server memory, max 120 readings, cleared on sign-out, vehicle switch or
     restart). Charging sessions show start/end SOC and peak power as the car reported them; energy delivered and
     AC/DC type are never filled in because GAC does not report them.
-14. **Range standard (NEDC / WLTP / DYN)** is a display label only. GAC does not say which standard the car's range
-    follows, and choosing one does not change any figure. "Projected at 100 %" is the car's own range divided by
-    its SOC (shown only at 10 % SOC or more) and is labelled as an estimate.
+14. **One range figure.** The car sends a single range value (`remainVoyageCourse`), the same estimate its own
+    screen shows, and does not say which standard it follows. The NEDC / WLTP / DYN switch was removed in 1.4.2
+    because it could never change the number. "Projected at 100 %" is the car's own range divided by its SOC
+    (shown only at 10 % SOC or more) and is labelled as an estimate.
 15. **Appearance** is dark by default (the reference design); Auto and Light (white and green) are in Settings. The
     browser stores two preferences only: the theme (`localStorage` key `aion-ph-theme`) and the chosen vehicle
     profile per opaque vehicle id (`aion-ph-vehicle-profile`). Never the VIN, the session or the car's data.

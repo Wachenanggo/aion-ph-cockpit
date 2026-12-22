@@ -25,7 +25,7 @@
     features: null,
     temp: 24.0, tempTouched: false, tempRange: [18, 32],
     timer: null, clock: null, busy: false, cmdTimer: null, cmdBoxTimer: null,
-    rangeMode: "WLTP", chartMetric: "range_km", revealCoords: false, wired: false, booted: false,
+    chartMetric: "range_km", revealCoords: false, wired: false, booted: false,
   };
 
   /* ==================================================================
@@ -216,7 +216,7 @@
    * ================================================================== */
   // The release this script belongs to. If the server runs a newer one, this page is a leftover
   // copy: load the current page once. The ?r= marker stops a loop if the reload still lands here.
-  const APP_VERSION = "1.4.1";
+  const APP_VERSION = "1.4.2";
   function reloadIfOutdated(serverVersion) {
     const params = new URLSearchParams(window.location.search);
     if (!serverVersion || serverVersion === APP_VERSION) {
@@ -812,7 +812,6 @@
     const locked = body.locked;
     const doorsOpen = Object.values(body.doors).filter((v) => v === true).length;
     const winsOpen = Object.values(body.windows).filter((v) => v === true).length;
-    const notExposed = "GAC does not list this as a remote command for this car.";
     $("feature-grid").replaceChildren(
       tile("lock", "Lock", yn(locked, "Locked", "Unlocked"), locked === true ? "ok" : null, "lock"),
       tile("unlock", "Unlock", locked === false ? "Unlocked" : "Tap to unlock", locked === false ? "warn" : null, "unlock"),
@@ -826,7 +825,6 @@
         body.sunroof_open ? "warn" : null, body.sunroof_open ? "sunroof_close" : "sunroof_open"),
       tile("lights", "Lights", yn(body.headlights_on !== null && body.headlights_on !== undefined ? body.headlights_on : body.lights_on, "On", "Off"),
         null, null, null),
-      tile("horn", "Horn", "Tap to sound", null, "horn_on", notExposed),
     );
     setPill($("lock-pill"), yn(locked, "Locked", "Unlocked") || "Lock unknown",
       locked === true ? "ok" : locked === false ? "warn" : null);
@@ -999,10 +997,6 @@
     sheet.querySelectorAll("a").forEach((a) => a.addEventListener("click", closeSheet));
     document.addEventListener("click", (ev) => { if (!sheet.contains(ev.target)) closeSheet(); });
     document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeSheet(); });
-    document.querySelectorAll("[data-range-mode]").forEach((btn) => {
-      btn.addEventListener("click", () => setRangeMode(btn.dataset.rangeMode));
-    });
-    setRangeMode(state.rangeMode);
 
     $("temp-down").addEventListener("click", () => {
       state.tempTouched = true;
@@ -1054,13 +1048,6 @@
     boot();
   }
 
-  function setRangeMode(mode) {
-    state.rangeMode = mode;
-    const modeButtons = document.querySelectorAll("[data-range-mode]");
-    modeButtons.forEach((btn) => btn.setAttribute("aria-checked", String(btn.dataset.rangeMode === mode)));
-    $("range-mode-label").textContent = mode;
-  }
-
   async function openVehicleChooser() {
     try {
       const r = await api("/api/vehicles");
@@ -1104,6 +1091,16 @@
     container.appendChild(b);
     return null;
   }
+  // Manual start: fan speed from the main picker; airflow, air source and compressor from More climate controls.
+  function manualParams() {
+    const p = climateParams();
+    const speeds = ((state.caps && state.caps.ranges) || {}).fan_speeds || [];
+    if (speeds.length) p.fan_speed = parseInt($("fan-speed").value, 10);
+    if ($("airflow-mode").value) p.blowing_mode = parseInt($("airflow-mode").value, 10);
+    if ($("circulation-mode").value) p.cycling_mode = parseInt($("circulation-mode").value, 10);
+    p.compressor = $("compressor-on").checked;
+    return p;
+  }
   function climateParams() {
     return { temperature: state.temp, minutes: parseInt($("climate-minutes").value, 10) };
   }
@@ -1116,7 +1113,7 @@
     const speeds = ranges.fan_speeds || [];
     const reasons = [];
     [["climate_temperature", "Apply temperature", () => ({ temperature: state.temp })],
-     ["climate_fan", "Start with fan speed", () => Object.assign(climateParams(), { fan_speed: parseInt($("fan-speed").value, 10) })]]
+     ["climate_manual", "Start manually", manualParams]]
       .forEach(([a, t, p]) => { const r = cmdButton(climate, a, t, p); if (r) reasons.push(r); });
     $("fan-speed").replaceChildren(...speeds.map((s) => {
       const o = document.createElement("option");
@@ -1350,17 +1347,7 @@
     const box = $("climate-more-buttons");
     box.replaceChildren();
     const reasons = [];
-    const manual = () => {
-      const p = climateParams();
-      const speeds = ranges.fan_speeds || [];
-      if (speeds.length) p.fan_speed = parseInt($("fan-speed").value, 10);
-      if ($("airflow-mode").value) p.blowing_mode = parseInt($("airflow-mode").value, 10);
-      if ($("circulation-mode").value) p.cycling_mode = parseInt($("circulation-mode").value, 10);
-      p.compressor = $("compressor-on").checked;
-      return p;
-    };
-    [["climate_manual", "Start with these settings", manual],
-     ["sterilisation_on", "Start sterilisation"], ["sterilisation_off", "Stop sterilisation"],
+    [["sterilisation_on", "Start sterilisation"], ["sterilisation_off", "Stop sterilisation"],
      ["ventilate_on", "Ventilate cabin"], ["ventilate_off", "Stop ventilating"]]
       .forEach(([a, t, p]) => { const r = cmdButton(box, a, t, p); if (r) reasons.push(r); });
     if (!box.children.length) addNote(box, reasons[0] || "No extra climate controls are listed for this car.");

@@ -163,8 +163,21 @@ def test_access_tiles_send_only_available_actions():
     assert "if (usable) el.addEventListener(\"click\", () => sendCommand(action, info));" in tile
     body = JS[JS.index("function renderAccess"):JS.index("function renderLocation")]
     assert "const tile = accTile;" in body
-    # The horn is a gated action now; it is still a button only when the car lists it.
-    assert '"horn", "Horn", "Tap to sound", null, "horn_on", notExposed' in body
+    # Horn and flash live in Quick Controls only: one button per action.
+    assert "horn_on" not in body and "flash_on" not in body
+
+
+def test_each_vehicle_action_has_one_button():
+    # Each action name appears once among the dashboard's button builders.
+    for action in ("horn_on", "flash_on", "climate_manual", "tailgate_open", "sunroof_open", "charger_unlock"):
+        uses = re.findall(r'"' + action + r'"', JS)
+        assert len(uses) == 1, (action, len(uses))
+    assert '"climate_fan"' not in JS
+
+
+def test_range_shows_one_car_figure_without_a_dead_standard_switch():
+    assert "data-range-mode" not in HTML and "setRangeMode" not in JS
+    assert "Car's estimate" in HTML
 
 
 def test_quick_controls_never_invent_hazard_headlight_or_locator_commands():

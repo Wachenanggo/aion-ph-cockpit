@@ -14,8 +14,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/styles.css?v=1.4.1">
-<script src="/static/app.js?v=1.4.1" defer></script>
+<link rel="stylesheet" href="/static/styles.css?v=1.4.2">
+<script src="/static/app.js?v=1.4.2" defer></script>
 </head>
 <body>
 <!-- Icon sprite: one set of stroke icons, referenced with <use>. -->
@@ -331,13 +331,11 @@
               <header class="panel-head">
                 <h2 id="range-title"><svg class="ico" aria-hidden="true"><use href="#i-battery"/></svg>Estimated Range</h2>
               </header>
-              <div class="segmented wide" role="radiogroup" aria-label="Range standard label (display only)">
-                <button type="button" role="radio" aria-checked="false" data-range-mode="NEDC">NEDC</button>
-                <button type="button" role="radio" aria-checked="true" data-range-mode="WLTP">WLTP</button>
-                <button type="button" role="radio" aria-checked="false" data-range-mode="DYN">DYN</button>
-              </div>
+              <p class="range-note micro">The car sends one range figure: its own live estimate, the same number its
+                screen shows. It does not say which standard (NEDC, WLTP or its driving-based estimate) that
+                figure follows, so the cockpit shows it once instead of offering a switch that would not change it.</p>
               <div class="range-big"><span class="approx">≈</span><b id="range-big">—</b><span class="unit">km</span></div>
-              <p class="range-cap">Estimated range · <span id="range-mode-label">WLTP</span> label · <span id="range-source">waiting</span></p>
+              <p class="range-cap">Car's estimate · <span id="range-source">waiting</span></p>
               <dl class="kv compact">
                 <div><dt>Projected at 100 %</dt><dd id="range-full">—</dd></div>
               </dl>
@@ -419,7 +417,7 @@
                 <div class="action-grid" id="climate-buttons"></div>
               </div>
               <details class="more" id="climate-more">
-                <summary>More climate controls</summary>
+                <summary>More climate controls (used by Start manually)</summary>
                 <div class="field-row three">
                   <label for="airflow-mode">Airflow
                     <select id="airflow-mode"></select>

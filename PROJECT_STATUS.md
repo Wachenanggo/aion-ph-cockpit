@@ -96,3 +96,11 @@ _Last updated: 2026-12-21_
   `Cache-Control: no-cache`, so the browser checks with the server on every load.
 - The script knows its release (`APP_VERSION`); if `/api/version` reports another, the page reloads once
   (`/?r=<version>` stops a loop). Seen live: an iPad kept running 1.3.x after 1.4.0 was deployed.
+
+## 2026-12-22 — v1.4.2 one button per action, honest range
+
+- Horn and flash only in Quick Controls (removed the duplicate Horn tile in Vehicle Access).
+- One manual climate start ("Start manually") next to Apply temperature, using the fan speed picker and the
+  airflow / air source / compressor choices under More climate controls; the old "Start with fan speed" is gone.
+- Removed the NEDC / WLTP / DYN switch: the car reports one range figure and no standard.
+- Horn confirmed on the owner's Aion UT (two horn_on commands accepted, horn sounded).

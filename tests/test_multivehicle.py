@@ -227,3 +227,12 @@ def test_pm25_zero_from_an_unsupported_sensor_is_not_clean_air(browser):
     cabin = next(x for x in st["environment"] if x["id"] == "cabin_temp")
     assert cabin["availability"] == "available" and cabin["valid"] is True and cabin["unit"] == "°C"
     assert {"seats", "precondition", "security"} <= set(st)
+
+
+def test_more_than_ten_commands_and_stops_are_not_refused(browser):
+    browser.sign_in()
+    for i in range(24):
+        r = _send(browser, "flash_off" if i % 2 else "flash_on", confirmed=i % 2 == 0)
+        assert r.status_code == 200, (i, r.text)
+    calls = [c[0] for c in FakeClient.instances[-1].calls]
+    assert calls.count("flash-on") == 12 and calls.count("flash-off") == 12

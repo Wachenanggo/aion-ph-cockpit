@@ -55,5 +55,5 @@ def limit(request: Request, bucket: str, value: str) -> None:
     try:
         request.app.state.rate_limiter.hit(bucket, value)
     except RateLimited as err:
-        raise AppError(429, "rate_limited", "Too many attempts. Please wait and try again.",
+        raise AppError(429, "rate_limited", f"Too many attempts. Wait about {err.retry_after} seconds and try again.",
                        retry_after=err.retry_after) from None

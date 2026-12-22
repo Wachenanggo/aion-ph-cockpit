@@ -23,6 +23,7 @@
   const state = {
     csrf: null, session: null, status: null, caps: null, diag: null, vehicle: null, alerts: null, raw: null,
     features: null,
+    signal: {}, cmdSeq: 0,   // horn/flash started from this page; newest command wins
     temp: 24.0, tempTouched: false, tempRange: [18, 32],
     timer: null, clock: null, busy: false, cmdTimer: null, cmdBoxTimer: null,
     chartMetric: "range_km", revealCoords: false, wired: false, booted: false,
@@ -216,7 +217,7 @@
    * ================================================================== */
   // The release this script belongs to. If the server runs a newer one, this page is a leftover
   // copy: load the current page once. The ?r= marker stops a loop if the reload still lands here.
-  const APP_VERSION = "1.4.2";
+  const APP_VERSION = "1.4.3";
   function reloadIfOutdated(serverVersion) {
     const params = new URLSearchParams(window.location.search);
     if (!serverVersion || serverVersion === APP_VERSION) {
@@ -419,6 +420,8 @@
    * Dashboard lifecycle
    * ================================================================== */
   async function enterDashboard(vehicle) {
+    state.signal = {};
+    clearTimeout(state.cmdTimer); state.cmdTimer = null; state.cmdSeq += 1;
     state.vehicle = vehicle || state.vehicle;
     const model = (state.vehicle && state.vehicle.model) || "Your AION";
     $("veh-name").textContent = model;
@@ -1151,36 +1154,48 @@
   }
 
   async function sendCommand(action, info, params) {
-    if (state.cmdTimer) { toast("Another command is still in progress."); return; }
+    const signal = SIGNAL_RE.exec(action);
+    const stopping = signal !== null && signal[2] === "off";
+    // A stop never waits for an earlier command's confirmation.
+    if (state.cmdTimer && !stopping) { toast("Another command is still in progress."); return; }
     if (info.confirm) { const ok = await confirmDialog(info, params); if (!ok) return; }
     cmdBox(info.label + ": sending to GAC…");
     try {
       const r = await api("/api/vehicle/commands", { method: "POST", body: { action, params, confirmed: info.confirm ? true : false } });
       cmdBox(info.label + ": " + r.message);
-      if (r.can_poll) pollCommand(r.command_id, info.label, 0);
+      toast(info.label + ": sent. Waiting for the vehicle.", true);
+      clearTimeout(state.cmdTimer); state.cmdTimer = null; state.cmdSeq += 1;
+      setSignal(action, !stopping);
+      if (r.can_poll) pollCommand(r.command_id, info.label, 0, action, state.cmdSeq);
       else setTimeout(() => refresh(true), 8000);
     } catch (e) {
       cmdBox(info.label + ": " + e.message);
+      toast(info.label + ": " + e.message);   // the status box is at the top of the page, often out of view
       state.cmdBoxTimer = setTimeout(() => cmdBox(""), 10000);
     }
   }
 
-  function pollCommand(id, label, n) {
+  function pollCommand(id, label, n, action, seq) {
     state.cmdTimer = setTimeout(async () => {
       try {
         const r = await api("/api/vehicle/commands/" + encodeURIComponent(id));
+        if (seq !== state.cmdSeq) return;   // a newer command took over
         if (r.state === "executing" || r.state === "accepted") {
           cmdBox(label + ": the vehicle is executing…");
-          if (n < 15) { pollCommand(id, label, n + 1); return; }
+          if (n < 15) { pollCommand(id, label, n + 1, action, seq); return; }
         }
         state.cmdTimer = null;
         cmdBox(label + ": " + (r.detail || r.state));
         if (r.state === "succeeded") toast(label + " confirmed by the vehicle.", true);
+        else toast(label + ": " + (r.detail || r.state));
+        if (r.state === "failed") setSignal(action, action.endsWith("_off"));   // it did not take effect
         setTimeout(() => refresh(true), 3000);
         state.cmdBoxTimer = setTimeout(() => cmdBox(""), 15000);
       } catch (e) {
+        if (seq !== state.cmdSeq) return;
         state.cmdTimer = null;
         cmdBox(label + ": " + e.message);
+        toast(label + ": " + e.message);
       }
     }, 6000);   // at most ~10 polls a minute, inside GAC's request budget
   }
@@ -1277,14 +1292,29 @@
     renderRegistry();
   }
 
+  // Horn and flash: once started here, the same tile sends the matching stop command.
+  // The car does not report either state, so this follows the commands sent, not a reading.
+  const SIGNAL_RE = /^(horn|flash)_(on|off)$/;
+  function setSignal(name, on) {
+    const m = SIGNAL_RE.exec(name);
+    if (!m) return;
+    state.signal[m[1]] = on;
+    renderQuick();
+  }
+  function signalTile(iconName, label, text, onAction, reason) {
+    const started = state.signal[SIGNAL_RE.exec(onAction)[1]] === true;
+    return started ? accTile(iconName, label, "Tap to stop", "warn", onAction.replace("_on", "_off"), reason)
+      : accTile(iconName, label, text, null, onAction, reason);
+  }
+
   function renderQuick() {
     const st = state.status;
     const body = st ? st.body : {};
     const lights = body.headlights_on !== null && body.headlights_on !== undefined ? body.headlights_on : body.lights_on;
     const hazard = feature("hazard"), locator = feature("locator");
     $("quick-grid").replaceChildren(
-      accTile("horn", "Horn", "Sound once", null, "horn_on", "Horn is not listed for this car."),
-      accTile("flash", "Flash lights", "Find my car", null, "flash_on", "Flash lights are not listed for this car."),
+      signalTile("horn", "Horn", "Tap to sound", "horn_on", "Horn is not listed for this car."),
+      signalTile("flash", "Flash lights", "Tap to flash", "flash_on", "Flash lights are not listed for this car."),
       accTile("alert", "Hazard lights", body.hazards_or_indicator_on === true ? "Indicators on" : "No remote command", null, null,
         hazard ? hazard.note : "No hazard-light command exists in the API."),
       accTile("lights", "Headlights", yn(lights, "On (read only)", "Off (read only)") || "Not reported", null, null,

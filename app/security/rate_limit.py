@@ -27,7 +27,9 @@ RULES: dict[str, Rule] = {
     "auth_captcha_session": Rule(15, 15 * 60),
     "auth_verify_ip": Rule(20, 60 * 60),
     "api_session": Rule(120, 60),
-    "command_session": Rule(10, 10 * 60),
+    # Same pace as the library's own budget towards GAC (6 commands a minute, 60 an hour), which
+    # stays in force: a tighter limit here used to refuse Stop and Lock after ten presses.
+    "command_session": Rule(60, 10 * 60),
 }
 
 

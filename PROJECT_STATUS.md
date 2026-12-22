@@ -104,3 +104,12 @@ _Last updated: 2026-12-21_
   airflow / air source / compressor choices under More climate controls; the old "Start with fan speed" is gone.
 - Removed the NEDC / WLTP / DYN switch: the car reports one range figure and no standard.
 - Horn confirmed on the owner's Aion UT (two horn_on commands accepted, horn sounded).
+
+## 2026-12-22 — v1.4.3 stop buttons and command limit
+
+- Horn and Flash lights toggle: after a start is accepted the tile sends `horn_off` / `flash_off`. The car does
+  not report either state, so the tile follows the commands sent from this page and resets on reload.
+- A stop may be sent while an earlier command is still being confirmed.
+- The app's own limit was 10 commands per 10 minutes and refused every button after that (seen live, HTTP 429).
+  It is now 60 per 10 minutes; the library's budget towards GAC (6 a minute, 60 an hour) is unchanged.
+- Sent, refused and failed commands also show in the toast, visible from any scroll position.

@@ -82,7 +82,8 @@ def test_terminal_is_read_only_in_script():
                      "/api/session", "/api/version", "/api/vehicles/select", "/api/vehicle/commands",
                      "/api/vehicle/commands/", "/api/reconnect", "/api/auth/start", "/api/auth/puzzle",
                      "/api/auth/puzzle/new", "/api/auth/verify", "/api/auth/cancel", "/api/auth/logout",
-                     "/api/vehicle/raw", "/api/vehicle/raw/capabilities", "/api/vehicle/alerts"}
+                     "/api/vehicle/raw", "/api/vehicle/raw/capabilities", "/api/vehicle/alerts",
+                     "/api/vehicle/features"}
 
 
 def test_css_defines_palette_as_variables():
@@ -156,8 +157,39 @@ def test_probe_commands_take_one_checked_argument():
 
 
 def test_access_tiles_send_only_available_actions():
+    tile = JS[JS.index("function accTile"):JS.index("function renderAccess")]
+    assert 'usable = info && info.state === "available"' in tile
+    assert "el.disabled = !usable;" in tile
+    assert "if (usable) el.addEventListener(\"click\", () => sendCommand(action, info));" in tile
     body = JS[JS.index("function renderAccess"):JS.index("function renderLocation")]
-    assert 'usable = info && info.state === "available"' in body
-    assert "if (usable) el.addEventListener(\"click\", () => sendCommand(action, info));" in body
-    # Horn and flash are not commands this cockpit sends.
-    assert '"horn", "Horn & Flash", "Not enabled", null, null, notExposed' in body
+    assert "const tile = accTile;" in body
+    # The horn is a gated action now; it is still a button only when the car lists it.
+    assert '"horn", "Horn", "Tap to sound", null, "horn_on", notExposed' in body
+
+
+def test_quick_controls_never_invent_hazard_headlight_or_locator_commands():
+    quick = JS[JS.index("function renderQuick"):JS.index("function renderSeats")]
+    assert '"horn_on"' in quick and '"flash_on"' in quick
+    for name in ("Hazard lights", "Headlights", "Locate"):
+        line = next(ln for ln in quick.splitlines() if f'"{name}"' in ln)
+        assert ", null, null," in line or line.rstrip().endswith("null, null,"), name
+    assert "hazard_on" not in JS and "headlights_on\"" not in JS and "locate_on" not in JS
+
+
+def test_seat_buttons_only_for_seats_the_car_lists():
+    seats = JS[JS.index("function renderSeats"):JS.index("function renderClimateMore")]
+    assert 'if (!info || info.state !== "available") { missing.push(names[n]); return; }' in seats
+
+
+def test_charge_current_limit_is_never_a_control():
+    assert "charge_limit" not in JS and "set_current" not in JS
+    charge = JS[JS.index("function renderChargeControls"):JS.index("function renderPrecondition")]
+    assert '"Not available"' in charge
+
+
+def test_ended_gac_session_is_not_shown_as_no_alerts():
+    alerts = JS[JS.index("function renderAlerts"):JS.index("const NAV_SECTIONS")]
+    expired = alerts[:alerts.index("const n = a.items.length;")]
+    assert 'a.state === "session_expired"' in expired and "return;" in expired
+    assert "No alerts" not in expired
+    assert 'id="btn-auth-signin"' in HTML and 'id="btn-auth-retry"' in HTML

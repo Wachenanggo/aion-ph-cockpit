@@ -263,6 +263,15 @@ class FakeClient:
     async def command(self, vin, name, **kw):
         return await self._cmd(name, vin, **kw)
 
+    async def set_seat_ventilation_level(self, vin, seat, level):
+        return await self._cmd("set_seat_ventilation_level", vin, seat=seat, level=level)
+
+    async def charge_now(self, vin, **kw):
+        return await self._cmd("charge_now", vin, **kw)
+
+    async def resume_schedule(self, vin, **kw):
+        return await self._cmd("resume_schedule", vin, **kw)
+
     async def poll_command_result(self, vin, sid):
         self.calls.append(("poll", vin, sid))
         return self.poll_result

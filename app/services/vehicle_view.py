@@ -137,6 +137,46 @@ def session_summary(history: list[dict[str, Any]]) -> dict[str, Any]:
     }
 
 
+_ENV_SENSORS = (
+    # id, label, status field, unit, capability feature
+    ("pm25", "PM2.5", "pm25", "µg/m³", "pm25"),
+    ("cabin_temp", "Cabin temperature", "cabin_temp_c", "°C", "cabin_temp_c"),
+    ("outside_temp", "Outside temperature", "outside_temp_c", "°C", "outside_temp_c"),
+    ("circulation", "Air circulation", "ac_cycling_mode", "", None),
+    ("sterilisation", "Cabin sterilisation", "sterilisation_on", "", "sterilisation_on"),
+)
+
+
+def environment_sensors(s: VehicleStatus, caps: Capabilities | None, fetched_at: float) -> list[dict[str, Any]]:
+    """Each environment reading with its availability, validity, time and source. Never invented.
+
+    The car's report offers no humidity or CO2 field, so none is listed.
+    """
+    out = []
+    for sid, label, field_name, unit, feature in _ENV_SENSORS:
+        support = _support(caps, feature) if feature else "unknown"
+        value = getattr(s, field_name, None)
+        if sid == "circulation":
+            value = {1: "recirculate", 2: "fresh"}.get(value) if value else None
+        if support == "unsupported":
+            availability, value = "unsupported", None
+        elif value is None:
+            availability = "unreported"
+        else:
+            availability = "available"
+        out.append({
+            "id": sid, "label": label, "value": value, "unit": unit,
+            # Valid only when the car reported a value the decoder accepted (invalid flags become None).
+            "valid": True if availability == "available" else (None if availability == "unsupported" else False),
+            "updated_at": s.updated_ms or int(fetched_at * 1000),
+            "source": "vehicle_status_report",
+            "availability": availability,
+            "error": "Sensor unavailable on this vehicle/API profile." if availability == "unsupported"
+            else ("The car did not report a valid value." if availability == "unreported" else None),
+        })
+    return out
+
+
 def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: str | None,
                    fetched_at: float, source: str, stale_error: str | None = None,
                    history: list[dict[str, Any]] | None = None) -> dict[str, Any]:
@@ -239,12 +279,32 @@ def status_payload(status: VehicleStatus, *, caps: Capabilities | None, model: s
             "compressor_on": s.ac_compressor_on,
             "cabin_temp_c": s.cabin_temp_c,
             "outside_temp_c": s.outside_temp_c,
-            "pm25": s.pm25,
+            "pm25": s.pm25 if _support(caps, "pm25") != "unsupported" else None,
             # cyclingMode 1 = recirculate, 2 = fresh air (Aion UT); other codes are shown as unknown.
             "recirculation": {1: "recirculate", 2: "fresh"}.get(s.ac_cycling_mode) if s.ac_cycling_mode else None,
             "blowing_mode_code": s.ac_blowing_mode,
+            "sterilisation_on": s.sterilisation_on,
             "supported": _support(caps, "climate"),
         },
+        "seats": [
+            {"position": int(seat.position), "ventilation_on": seat.ventilation_on,
+             "ventilation_level": seat.ventilation_strength, "heating_level": seat.heating_strength,
+             "supported": _support(caps, f"seat_{seat.position}_ventilation")}
+            for seat in s.seats if seat.position in ("1", "2", "3", "4")
+        ],
+        "precondition": {
+            "mode": s.battery_precondition_mode,
+            "on": s.battery_precondition_on,
+            # The library drops negative status codes (such as -1); the meaning of others is uncalibrated.
+            "status_code": s.battery_precondition_status,
+            "supported": _support(caps, "battery_precondition"),
+        },
+        "security": {
+            "locked": locked,
+            "anti_theft_on": s.anti_theft_on,
+            "anti_theft_supported": _support(caps, "anti_theft_on"),
+        },
+        "environment": environment_sensors(s, caps, fetched_at),
         "location": {
             "latitude": s.latitude if has_location else None,
             "longitude": s.longitude if has_location else None,

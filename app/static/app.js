@@ -22,6 +22,7 @@
 
   const state = {
     csrf: null, session: null, status: null, caps: null, diag: null, vehicle: null, alerts: null, raw: null,
+    features: null,
     temp: 24.0, tempTouched: false, tempRange: [18, 32],
     timer: null, clock: null, busy: false, cmdTimer: null, cmdBoxTimer: null,
     rangeMode: "WLTP", chartMetric: "range_km", revealCoords: false, wired: false, booted: false,
@@ -363,6 +364,43 @@
   }
 
   /* ==================================================================
+   * Vehicle profile choice. Stored on this device as { opaque vehicle id: profile id }:
+   * the id is a server-side keyed hash, never the VIN, and the profile ids are public names.
+   * ================================================================== */
+  const PROFILE_KEY = "aion-ph-vehicle-profile";
+  const PROFILE_ID_RE = /^[a-z0-9_]{1,40}$/;
+  function storedProfiles() {
+    try {
+      const v = JSON.parse(window.localStorage.getItem(PROFILE_KEY) || "{}");
+      return v && typeof v === "object" && !Array.isArray(v) ? v : {};
+    } catch (e) { return {}; }
+  }
+  function storedProfile() {
+    const id = state.vehicle && state.vehicle.id;
+    const p = id ? storedProfiles()[id] : null;
+    return typeof p === "string" && PROFILE_ID_RE.test(p) ? p : null;
+  }
+  function rememberProfile(profileId) {
+    const id = state.vehicle && state.vehicle.id;
+    if (!id) return;
+    const all = storedProfiles();
+    if (profileId) all[id] = profileId; else delete all[id];
+    try { window.localStorage.setItem(PROFILE_KEY, JSON.stringify(all)); } catch (e) { /* private mode */ }
+  }
+
+  async function loadFeatures() {
+    const choice = storedProfile();
+    try {
+      state.features = await api("/api/vehicle/features" + (choice ? "?profile=" + encodeURIComponent(choice) : ""));
+    } catch (e) {
+      if (e.code === "unknown_profile") { rememberProfile(null); return loadFeatures(); }
+      state.features = null;
+    }
+    renderProfile();
+    renderExtras();
+  }
+
+  /* ==================================================================
    * Dashboard lifecycle
    * ================================================================== */
   async function enterDashboard(vehicle) {
@@ -380,6 +418,7 @@
       $("btn-switch").classList.toggle("hidden", all.vehicles.length < 2);
     } catch (e) { /* not fatal */ }
     await loadCaps();
+    await loadFeatures();
     await refresh(true);
     loadAlerts();
     startTimers();
@@ -489,6 +528,7 @@
     renderAir(st);
     renderAccess(st);
     renderLocation(st);
+    renderExtras();
   }
 
   function renderCharging(st) {
@@ -730,28 +770,30 @@
     put($("aq-cabin"), num(cl.cabin_temp_c, "°C", 1));
   }
 
+  // accTile(icon, label, text, kind, action, reason): a tile is a button only when its action is available.
+  function accTile(iconName, label, text, kind, action, reason) {
+    const acts = (state.caps && state.caps.actions) || {};
+    const info = action && acts[action];
+    const usable = info && info.state === "available";
+    const el = document.createElement(action || reason ? "button" : "div");
+    el.className = "acc" + (kind === "warn" ? " warn" : kind === "ok" ? " state-ok" : "");
+    if (el.tagName === "BUTTON") {
+      el.type = "button";
+      el.disabled = !usable;
+      el.title = usable ? info.label : (info ? info.reason : reason || "Capability list unavailable.");
+      if (usable) el.addEventListener("click", () => sendCommand(action, info));
+    }
+    const name = document.createElement("span");
+    name.textContent = label;
+    const small = document.createElement("small");
+    small.textContent = text === null ? "Unavailable" : text;
+    el.append(icon(iconName), name, small);
+    return el;
+  }
+
   function renderAccess(st) {
     const body = st.body;
-    const acts = (state.caps && state.caps.actions) || {};
-    // tile(icon, label, text, kind, action): a tile is a button only when its action is available.
-    const tile = (iconName, label, text, kind, action, reason) => {
-      const info = action && acts[action];
-      const usable = info && info.state === "available";
-      const el = document.createElement(action || reason ? "button" : "div");
-      el.className = "acc" + (kind === "warn" ? " warn" : kind === "ok" ? " state-ok" : "");
-      if (el.tagName === "BUTTON") {
-        el.type = "button";
-        el.disabled = !usable;
-        el.title = usable ? info.label : (info ? info.reason : reason || "Capability list unavailable.");
-        if (usable) el.addEventListener("click", () => sendCommand(action, info));
-      }
-      const name = document.createElement("span");
-      name.textContent = label;
-      const small = document.createElement("small");
-      small.textContent = text === null ? "Unavailable" : text;
-      el.append(icon(iconName), name, small);
-      return el;
-    };
+    const tile = accTile;
     const locked = body.locked;
     const doorsOpen = Object.values(body.doors).filter((v) => v === true).length;
     const winsOpen = Object.values(body.windows).filter((v) => v === true).length;
@@ -763,12 +805,13 @@
         body.windows_open ? "warn" : body.windows_open === false ? "ok" : null, body.windows_open ? "windows_close" : "windows_open"),
       tile("car", "Doors", body.doors_open === null ? null : body.doors_open ? doorsOpen + " open" : "All closed",
         body.doors_open ? "warn" : body.doors_open === false ? "ok" : null),
-      tile("tailgate", "Tailgate", yn(body.tailgate_open, "Open", "Closed"), body.tailgate_open ? "warn" : null),
+      tile("tailgate", "Tailgate", yn(body.tailgate_open, "Open", "Closed"), body.tailgate_open ? "warn" : null,
+        body.tailgate_open ? "tailgate_close" : "tailgate_open"),
       tile("sunroof", "Sunroof", body.sunroof_supported === "unsupported" ? "Not fitted" : yn(body.sunroof_open, "Open", "Closed"),
-        body.sunroof_open ? "warn" : null),
+        body.sunroof_open ? "warn" : null, body.sunroof_open ? "sunroof_close" : "sunroof_open"),
       tile("lights", "Lights", yn(body.headlights_on !== null && body.headlights_on !== undefined ? body.headlights_on : body.lights_on, "On", "Off"),
         null, null, null),
-      tile("horn", "Horn & Flash", "Not enabled", null, null, notExposed),
+      tile("horn", "Horn", "Tap to sound", null, "horn_on", notExposed),
     );
     setPill($("lock-pill"), yn(locked, "Locked", "Unlocked") || "Lock unknown",
       locked === true ? "ok" : locked === false ? "warn" : null);
@@ -840,6 +883,17 @@
     return state.alerts;
   }
   function renderAlerts(a) {
+    const expired = a.state === "session_expired";
+    $("auth-banner").classList.toggle("hidden", !expired);
+    if (expired) $("auth-text").textContent = a.reason;
+    if (expired) {
+      $("alerts-count").textContent = "Session ended";
+      $("alerts-sub").textContent = "Sign in again to read alerts";
+      $("dt-alerts").classList.remove("has");
+      $("bell-dot").classList.add("hidden");
+      if (state.status) renderCoverage(state.status);
+      return;
+    }
     const n = a.items.length;
     $("alerts-count").textContent = a.available ? (n ? n + " Alert" + (n > 1 ? "s" : "") : "No alerts") : "Alerts";
     $("alerts-sub").textContent = a.available ? (n ? "Tap to read in the terminal" : "Car reports none") : "Not available";
@@ -961,11 +1015,28 @@
     });
 
     wireTerminal();
+    $("btn-profile").addEventListener("click", openProfileDialog);
+    $("profile-auto").addEventListener("click", async () => {
+      rememberProfile(null);
+      $("profile-dialog").close();
+      await loadFeatures();
+    });
+    $("btn-auth-retry").addEventListener("click", () => loadAlerts());
+    $("btn-auth-signin").addEventListener("click", async () => {
+      try { await api("/api/auth/logout", { method: "POST", body: {} }); } catch (e) { /* ignore */ }
+      signOutAndRestart();
+    });
     $("btn-logout").addEventListener("click", async () => {
       try { await api("/api/auth/logout", { method: "POST", body: {} }); } catch (e) { /* ignore */ }
-      stopTimers(); state.session = null; state.status = null; state.caps = null; state.alerts = null; state.raw = null;
-      boot();
+      signOutAndRestart();
     });
+  }
+
+  async function signOutAndRestart() {
+    stopTimers(); state.session = null; state.status = null; state.caps = null; state.alerts = null; state.raw = null;
+    state.features = null;
+    $("auth-banner").classList.add("hidden");
+    boot();
   }
 
   function setRangeMode(mode) {
@@ -1041,6 +1112,7 @@
     if (!climate.children.length) addNote(climate, reasons[0] || "Remote climate is not available for this vehicle.");
     state.tempRange = ranges.ac_temperature_range || [18, 32];
     if (state.status) { renderClimate(state.status); renderAccess(state.status); }
+    renderExtras();
   }
 
   function confirmDialog(info, params) {
@@ -1052,6 +1124,10 @@
         text += ` Temperature ${params.temperature.toFixed(1)} °C` + (params.minutes ? `, ${params.minutes} minutes` : "") +
           (params.fan_speed ? `, fan ${params.fan_speed}` : "") + ".";
       }
+      if (params && params.level !== undefined) text += params.level === 0 ? " Ventilation off." : ` Ventilation level ${params.level}.`;
+      if (params && params.blowing_mode !== undefined) text += ` Airflow ${params.blowing_mode}.`;
+      if (params && params.cycling_mode !== undefined) text += " " + (CIRCULATION[params.cycling_mode] || "Air source " + params.cycling_mode) + ".";
+      if (params && params.compressor === false) text += " Fan only (compressor off).";
       $("confirm-text").textContent = text;
       $("confirm-warning").textContent = info.warning || "";
       $("confirm-warning").classList.toggle("hidden", !info.warning);
@@ -1095,6 +1171,270 @@
         cmdBox(label + ": " + e.message);
       }
     }, 6000);   // at most ~10 polls a minute, inside GAC's request budget
+  }
+
+
+  /* ==================================================================
+   * Vehicle profile, Quick Controls, Seats, extra climate, charging, battery, sensors, registry.
+   * Each button exists only when the server lists its action as available for this car.
+   * ================================================================== */
+  const CIRCULATION = { 1: "Recirculate", 2: "Fresh air" };
+  const REG_GROUPS = [["vehicle", "Vehicle"], ["climate", "Climate"], ["seats", "Seats"], ["charging", "Charging"],
+    ["battery", "Battery"], ["security", "Security"], ["environment", "Environment"]];
+  const STATE_TEXT = {
+    control_available: "Control", read_only: "Read only", supported: "Fitted", unsupported: "Unsupported",
+    specification_unverified: "Unverified", unknown: "Unknown",
+  };
+  function feature(id) { return (state.features && state.features.features && state.features.features[id]) || null; }
+  function action(name) { return (state.caps && state.caps.actions && state.caps.actions[name]) || null; }
+  function option(value, text) {
+    const o = document.createElement("option");
+    o.value = value; o.textContent = text;
+    return o;
+  }
+  function el(tag, cls, text) {
+    const n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined && text !== null) n.textContent = text;
+    return n;
+  }
+
+  function renderProfile() {
+    const f = state.features;
+    const p = f && f.profile;
+    const badge = $("profile-badge");
+    const selection = f ? f.selection : "none";
+    $("profile-name").textContent = p ? p.model + " · " + p.variant.replace(/\s*\(Philippines\)$/, "") : "Select vehicle";
+    badge.textContent = selection === "detected" ? "Detected" : selection === "manual" ? "Manual" : "Choose";
+    badge.className = "badge-mini " + selection;
+    $("btn-profile").title = f ? (selection === "manual" ? "Chosen by you on this device." : f.detection.message)
+      : "Vehicle profiles unavailable.";
+    const img = $("veh-img"), fallback = $("car-fallback");
+    if (p && p.image) {
+      img.onerror = () => { img.classList.add("hidden"); fallback.classList.remove("hidden"); };
+      img.onload = () => { img.classList.remove("hidden"); fallback.classList.add("hidden"); };
+      img.alt = "Illustration of a " + p.model + " " + p.variant;
+      if (img.getAttribute("src") !== p.image) img.src = p.image;
+      else if (img.complete && img.naturalWidth) { img.classList.remove("hidden"); fallback.classList.add("hidden"); }
+    } else {
+      img.classList.add("hidden");
+      fallback.classList.remove("hidden");
+    }
+    setPill($("equipment-pill"), p ? (selection === "manual" ? "Manual" : "Detected") : "Not identified",
+      p ? "accent" : "warn");
+    const unverified = p ? Object.values(p.equipment).filter((e) => e.fitted === null).length : 0;
+    $("equipment-verification").textContent = !f ? "Vehicle profiles unavailable."
+      : !p ? f.detection.message
+      : p.verification + (unverified ? ` ${unverified} item${unverified > 1 ? "s" : ""}: specification verification required.` : "");
+  }
+
+  function openProfileDialog() {
+    const f = state.features;
+    if (!f) { toast("Vehicle profiles unavailable."); return; }
+    const current = f.profile && f.profile.id;
+    $("profile-detect").textContent = f.detection.message;
+    $("profile-options").replaceChildren(...f.profiles.map((p) => {
+      const b = el("button", "profile-option");
+      b.type = "button";
+      b.setAttribute("aria-pressed", String(p.id === current));
+      const img = el("img");
+      img.src = p.image; img.alt = ""; img.width = 112; img.height = 49;
+      const text = el("span");
+      text.append(el("b", null, p.model + " · " + p.variant), el("small", null,
+        p.body + (f.detection.profile === p.id ? " · detected" : f.detection.candidates.includes(p.id) ? " · matches the reported model" : "")));
+      b.append(img, text);
+      b.addEventListener("click", async () => {
+        rememberProfile(p.id);
+        $("profile-dialog").close();
+        await loadFeatures();
+      });
+      return b;
+    }));
+    $("profile-dialog").showModal();
+  }
+
+  function stateBadge(st) { return el("span", "st st-" + st, STATE_TEXT[st] || st); }
+
+  function renderExtras() {
+    renderQuick();
+    renderSeats();
+    renderClimateMore();
+    renderChargeControls();
+    renderPrecondition();
+    renderEnvironment();
+    renderRegistry();
+  }
+
+  function renderQuick() {
+    const st = state.status;
+    const body = st ? st.body : {};
+    const lights = body.headlights_on !== null && body.headlights_on !== undefined ? body.headlights_on : body.lights_on;
+    const hazard = feature("hazard"), locator = feature("locator");
+    $("quick-grid").replaceChildren(
+      accTile("horn", "Horn", "Sound once", null, "horn_on", "Horn is not listed for this car."),
+      accTile("flash", "Flash lights", "Find my car", null, "flash_on", "Flash lights are not listed for this car."),
+      accTile("alert", "Hazard lights", body.hazards_or_indicator_on === true ? "Indicators on" : "No remote command", null, null,
+        hazard ? hazard.note : "No hazard-light command exists in the API."),
+      accTile("lights", "Headlights", yn(lights, "On (read only)", "Off (read only)") || "Not reported", null, null,
+        feature("headlights") ? feature("headlights").note : "Read only."),
+      accTile("pin", "Locate", "Use Horn, Flash or Location", null, null,
+        locator ? locator.note : "No locator command in the API."),
+      accTile("lock", "Anti-theft", st && st.security ? yn(st.security.anti_theft_on, "Armed", "Off") || "Not reported" : null, null),
+    );
+  }
+
+  function renderSeats() {
+    const list = $("seat-list");
+    const ranges = (state.caps && state.caps.ranges) || {};
+    const seats = (state.status && state.status.seats) || [];
+    const names = { 1: "Driver seat", 2: "Front passenger", 3: "Rear left", 4: "Rear right" };
+    const rows = [];
+    const missing = [];
+    [1, 2, 3, 4].forEach((n) => {
+      const name = "seat_" + n + "_ventilation";
+      const info = action(name);
+      if (!info || info.state !== "available") { missing.push(names[n]); return; }
+      const levels = [0, ...(ranges[name + "_levels"] || [])];
+      const now = seats.find((x) => x.position === n);
+      const level = now ? (now.ventilation_on === false ? 0 : now.ventilation_level) : null;
+      const li = el("li");
+      li.append(el("span", null, names[n] + " ventilation"));
+      const seg = el("div", "segmented");
+      seg.setAttribute("role", "group");
+      seg.setAttribute("aria-label", names[n] + " ventilation level");
+      levels.forEach((lv) => {
+        const b = el("button", null, lv === 0 ? "Off" : String(lv));
+        b.type = "button";
+        b.setAttribute("aria-pressed", String(level === lv));
+        b.addEventListener("click", () => sendCommand(name, info, { level: lv }));
+        seg.append(b);
+      });
+      li.append(seg, el("small", null, level === null || level === undefined ? "Current level not reported" : "Reported: " + (level === 0 ? "off" : "level " + level)));
+      rows.push(li);
+    });
+    if (!rows.length) rows.push(el("li", "na", state.caps ? "No seat is listed as remotely controllable for this car." : "Capability list unavailable."));
+    list.replaceChildren(...rows);
+    const notes = [];
+    if (missing.length && rows.length) notes.push(missing.join(", ") + ": not remotely controllable on this car.");
+    const heat = feature("seat_1_heating"), massage = feature("massage");
+    if (heat) notes.push("Seat heating: " + (STATE_TEXT[heat.state] || heat.state).toLowerCase() + " — " + heat.note);
+    if (massage && massage.state !== "unsupported") notes.push("Massage: " + (STATE_TEXT[massage.state] || massage.state).toLowerCase() + " (no remote command).");
+    $("seat-note").textContent = notes.join(" ") || "Only seats the car lists as remotely controllable get buttons.";
+  }
+
+  function renderClimateMore() {
+    const ranges = (state.caps && state.caps.ranges) || {};
+    const fill = (sel, codes, label) => {
+      const keep = sel.value;
+      sel.replaceChildren(option("", "Unchanged"), ...codes.map((c) => option(String(c), label(c))));
+      if (codes.map(String).includes(keep)) sel.value = keep;
+      sel.closest("label").classList.toggle("hidden", codes.length === 0);
+    };
+    fill($("airflow-mode"), ranges.blowing_modes || [], (c) => "Outlet " + c);
+    fill($("circulation-mode"), ranges.cycling_modes || [], (c) => CIRCULATION[c] || "Mode " + c + " (no visible effect on UT)");
+    const box = $("climate-more-buttons");
+    box.replaceChildren();
+    const reasons = [];
+    const manual = () => {
+      const p = climateParams();
+      const speeds = ranges.fan_speeds || [];
+      if (speeds.length) p.fan_speed = parseInt($("fan-speed").value, 10);
+      if ($("airflow-mode").value) p.blowing_mode = parseInt($("airflow-mode").value, 10);
+      if ($("circulation-mode").value) p.cycling_mode = parseInt($("circulation-mode").value, 10);
+      p.compressor = $("compressor-on").checked;
+      return p;
+    };
+    [["climate_manual", "Start with these settings", manual],
+     ["sterilisation_on", "Start sterilisation"], ["sterilisation_off", "Stop sterilisation"],
+     ["ventilate_on", "Ventilate cabin"], ["ventilate_off", "Stop ventilating"]]
+      .forEach(([a, t, p]) => { const r = cmdButton(box, a, t, p); if (r) reasons.push(r); });
+    if (!box.children.length) addNote(box, reasons[0] || "No extra climate controls are listed for this car.");
+  }
+
+  function renderChargeControls() {
+    const box = $("charge-buttons");
+    box.replaceChildren();
+    const reasons = [];
+    [["charge_now", "Charge now"], ["charge_resume", "Resume schedule"], ["charger_unlock", "Unlock connector"]]
+      .forEach(([a, t]) => { const r = cmdButton(box, a, t); if (r) reasons.push(r); });
+    if (!box.children.length) addNote(box, reasons[0] || "No charging controls are listed for this car.");
+    const limit = feature("charge_current_limit");
+    $("charge-limit-note").textContent = limit ? "Not available" : "Read-only";
+    $("charge-limit-note").title = limit ? limit.note : "";
+    const sched = feature("charge_schedule");
+    $("charge-modes").textContent = (limit ? limit.note + " " : "") +
+      (sched && sched.modes.length ? "Charging modes the car lists: " + sched.modes.join(", ") + "." : "");
+  }
+
+  function renderPrecondition() {
+    const f = feature("precondition");
+    const p = state.status && state.status.precondition;
+    const MODE = { 0: "Cancelled", 1: "Start now", 2: "Once (scheduled)", 3: "Repeat (scheduled)" };
+    kvRows($("kv-precondition"), [
+      ["Supported", f ? STATE_TEXT[f.state] || f.state : null],
+      ["Running", p ? yn(p.on, "Yes", "No") : null],
+      ["Mode reported", p && p.mode !== null && p.mode !== undefined ? MODE[p.mode] || "Mode " + p.mode : null],
+      ["Status code", p && p.status_code !== null && p.status_code !== undefined ? String(p.status_code) : "Not reported"],
+      ["Modes the car lists", f && f.modes.length ? f.modes.map((m) => m.code + " " + m.label + (m.sendable ? "" : " (not sent)")).join(", ") : null],
+    ]);
+    const box = $("precondition-buttons");
+    box.replaceChildren();
+    const reasons = [];
+    [["precondition_on", "Start preconditioning"], ["precondition_off", "Cancel"]]
+      .forEach(([a, t]) => { const r = cmdButton(box, a, t); if (r) reasons.push(r); });
+    if (!box.children.length) addNote(box, reasons[0] || "Battery preconditioning is not listed for this car.");
+  }
+
+  function renderEnvironment() {
+    const sensors = (state.status && state.status.environment) || [];
+    const pm = sensors.find((x) => x.id === "pm25");
+    if (pm && pm.availability === "unsupported") {
+      $("aq-value").textContent = "Unavailable";
+      $("aq-value").classList.add("na");
+      setPill($("aq-cat"), "No sensor", null);
+      $("aq-marker").classList.add("hidden");
+    }
+    const purifier = feature("air_purifier");
+    put($("aq-purifier"), purifier ? STATE_TEXT[purifier.state] || purifier.state : null);
+    $("env-sensors").replaceChildren(...(sensors.length ? sensors.map((x) => {
+      const li = el("li");
+      const words = { fresh: "Fresh air", recirculate: "Recirculating" };
+      const value = x.value === null || x.value === undefined ? null
+        : typeof x.value === "boolean" ? (x.value ? "On" : "Off")
+        : words[x.value] || String(x.value) + (x.unit ? " " + x.unit : "");
+      li.append(el("span", null, x.label), el("span", "v" + (value ? "" : " na"),
+        value || (x.availability === "unsupported" ? "Unavailable" : "Not reported")));
+      li.append(el("small", null, x.error ? x.error : "Valid · " + (ago(x.updated_at) || "time unknown") + " · from the car's status report"));
+      return li;
+    }) : [el("li", "na", "No readings yet.")]));
+  }
+
+  function renderRegistry() {
+    const f = state.features;
+    const box = $("registry-groups");
+    if (!f) { box.replaceChildren(el("p", "micro", "Capability registry unavailable.")); return; }
+    const all = Object.entries(f.features);
+    box.replaceChildren(...REG_GROUPS.map(([g, title]) => {
+      const items = all.filter(([, x]) => x.group === g);
+      const d = el("details");
+      const sum = el("summary");
+      sum.append(el("b", null, title));
+      const n = items.filter(([, x]) => x.state === "control_available").length;
+      sum.append(el("span", null, n ? n + " controllable" : items.length + " listed"));
+      const ul = el("ul", "reg-list");
+      items.forEach(([, x]) => {
+        const li = el("li");
+        li.append(el("span", null, x.label), stateBadge(x.state));
+        const phys = x.physical.state === "not_applicable" ? "" :
+          "Equipment: " + { fitted: "fitted", not_fitted: "not fitted", unverified: "specification verification required", unknown: "unknown" }[x.physical.state] +
+          (x.physical.note ? " (" + x.physical.note + ")" : "") + ". ";
+        const read = x.read.level === null ? "API read: not listed. " : "API read: " + x.read.state + ". ";
+        li.append(el("small", null, phys + read + (x.note || "")));
+        ul.append(li);
+      });
+      d.append(sum, ul);
+      return d;
+    }));
   }
 
   /* ==================================================================

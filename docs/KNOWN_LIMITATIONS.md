@@ -34,8 +34,9 @@
 14. **Range standard (NEDC / WLTP / DYN)** is a display label only. GAC does not say which standard the car's range
     follows, and choosing one does not change any figure. "Projected at 100 %" is the car's own range divided by
     its SOC (shown only at 10 % SOC or more) and is labelled as an estimate.
-15. **Appearance** is dark by default (the reference design); Auto and Light (white and green) are in Settings. That choice
-    is the only thing stored in the browser (`localStorage` key `aion-ph-theme`).
+15. **Appearance** is dark by default (the reference design); Auto and Light (white and green) are in Settings. The
+    browser stores two preferences only: the theme (`localStorage` key `aion-ph-theme`) and the chosen vehicle
+    profile per opaque vehicle id (`aion-ph-vehicle-profile`). Never the VIN, the session or the car's data.
 16. **Probe terminal.** `raw`, `keys`, `find <text>` and `capabilities --raw` show the car's whole last report and
     its own capability list, sanitized on the server (VIN, plate, phone, names, tokens, IDs, coordinates and
     addresses are redacted; depth and size are bounded). Use it to look for fields the dashboard does not decode
@@ -47,3 +48,28 @@
     Aion UT. Other codes show as not reported. Front/rear defog and Max Cool are not in the report and stay greyed.
 19. **Cabin air quality** shows PM2.5 only when the car reports it; the bands (0–12 good … >150 very poor) are the
     common PM2.5 scale, not a GAC figure.
+20. **Vehicle profiles (AION UT PH, AION V PH Elite, AION V PH Premium).** GAC returns the model name but not the
+    trim, so an AION UT is detected automatically while an AION V needs a manual Elite/Premium choice ("Vehicle
+    identification requires manual selection."). The profile changes only the picture and the equipment list;
+    remote controls always follow the car's own capability list. The AION V equipment comes from public Philippine
+    listings (GAC Philippines, Zigwheels PH) and is partly unverified: ventilated front seats and the panoramic
+    sunroof are listed for both trims, massage seats for the Premium only; heated seats, battery-to-trim mapping
+    (sources disagree), PM2.5 and several others are marked "Specification verification required". The car
+    pictures are illustrations drawn for this cockpit, not GAC photographs.
+21. **No API command, so no button:** hazard lights, headlights (read only from the status report), the vehicle
+    locator (listed by the car but the API has no command), seat heating, massage, air purifier, defrost and a
+    charging-current limit. The car lists charging current and voltage as read-only (capability level 1), so the
+    cockpit shows "Current limit: Not available" instead of an 8 A setting that would do nothing.
+22. **New gated controls** (each only when the car lists it, each through the same confirmation and result polling):
+    horn, flash lights, tailgate, sunroof, manual climate with airflow outlet, air source and compressor (fan
+    only), cabin sterilisation, cabin ventilation, seat ventilation levels per seat, battery preconditioning start
+    and cancel, charge now, resume schedule, and charging connector unlock. Battery preconditioning modes 2 and 3
+    (scheduled) are listed as the car reports them but are not sent.
+23. **Capability numbers sent as text or decimals** (`"7"`, `7.0`) are turned into whole numbers before parsing, so
+    the fan speeds, airflow and seat levels are no longer dropped. This is the likely cause of manual climate
+    showing as unsupported on the live car; confirm it on the car after this release.
+24. **PM2.5** is hidden when the car lists no PM2.5 sensor, even if its report holds `0`: the environment panel shows
+    "Sensor unavailable on this vehicle/API profile." instead of "Good". Humidity and CO₂ are not in the report.
+25. **Ended GAC session on alerts.** When GAC ends the account session (usually because the official app signed in),
+    the Alerts tile says "Session ended", no older list is kept, and a banner offers Retry and Sign in again. The
+    cockpit never signs in again by itself.

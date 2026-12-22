@@ -1,0 +1,27 @@
+{
+  "id": "aion_ut_ph",
+  "model": "AION UT",
+  "variant": "Philippine version",
+  "market": "PH",
+  "body": "Compact hatchback",
+  "image": "/static/vehicles/aion_ut.svg",
+  "match": {"model_patterns": ["^aion\\s*ut\\b"], "variant_patterns": []},
+  "verification": "Equipment below follows a real Aion UT capability capture and decoded reports. Remote control still follows the car's own capability list.",
+  "equipment": {
+    "driver_seat_ventilation": {"fitted": true, "source": "vehicle_capability_capture"},
+    "passenger_seat_ventilation": {"fitted": true, "source": "vehicle_capability_capture"},
+    "rear_seat_ventilation": {"fitted": false, "source": "vehicle_capability_capture"},
+    "seat_heating": {"fitted": false, "source": "vehicle_capability_capture"},
+    "massage_seats": {"fitted": false, "source": "vehicle_capability_capture"},
+    "sunroof": {"fitted": false, "source": "vehicle_capability_capture"},
+    "powered_tailgate": {"fitted": true, "source": "vehicle_capability_capture"},
+    "tyre_pressure_monitoring_remote": {"fitted": false, "source": "vehicle_capability_capture"},
+    "pm25_sensor": {"fitted": false, "source": "vehicle_capability_capture"},
+    "air_purifier": {"fitted": null, "source": "specification_unverified"},
+    "cabin_sterilisation": {"fitted": true, "source": "vehicle_capability_capture"},
+    "fridge": {"fitted": false, "source": "vehicle_capability_capture"},
+    "heated_steering_wheel": {"fitted": false, "source": "vehicle_capability_capture"},
+    "battery_preconditioning": {"fitted": true, "source": "vehicle_capability_capture"}
+  },
+  "unsupported": ["Remote hazard lights", "Remote headlights", "Charging-current limit (car lists current as read-only)"]
+}

@@ -86,6 +86,15 @@ async def alerts(request: Request) -> dict:
         return await request.app.state.gac.alerts(s)
 
 
+@router.get("/vehicle/features")
+async def features(request: Request, profile: str | None = None) -> dict:
+    """Vehicle profile, detection and the capability registry (read-only)."""
+    s = current_session(request)
+    _api_limit(request, s)
+    async with s.lock:
+        return await request.app.state.gac.features(s, (profile or "")[:40] or None)
+
+
 @router.post("/vehicle/commands")
 async def run_command(body: CommandBody, request: Request, s: AppSession = Depends(csrf_session)) -> dict:
     _api_limit(request, s)

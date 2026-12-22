@@ -1,0 +1,16 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 260" role="img" aria-label="Illustration of a GAC AION V SUV, Elite trim (side view)">
+<title>Illustration of a GAC AION V SUV, Elite trim (side view)</title>
+<defs><linearGradient id="g" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff" stop-opacity=".18"/><stop offset="1" stop-color="#000000" stop-opacity=".12"/></linearGradient></defs>
+<ellipse cx="300" cy="234" rx="272" ry="14" fill="#00D8D6" fill-opacity=".14"/>
+<path d="M48 206C38 204 34 194 36 182L40 152C42 140 50 134 64 132L150 122L196 76C204 68 214 64 226 64L476 64C490 64 500 70 506 80L540 128C550 136 556 146 558 158L560 186C561 198 556 205 546 206L486 206A50 50 0 0 0 384 206L208 206A50 50 0 0 0 106 206Z" fill="#D9DEE2"/><path d="M48 206C38 204 34 194 36 182L40 152C42 140 50 134 64 132L150 122L196 76C204 68 214 64 226 64L476 64C490 64 500 70 506 80L540 128C550 136 556 146 558 158L560 186C561 198 556 205 546 206L486 206A50 50 0 0 0 384 206L208 206A50 50 0 0 0 106 206Z" fill="url(#g)"/>
+<path d="M190 64H492" stroke="#2B3236" stroke-width="6" stroke-linecap="round"/>
+<path d="M204 72L226 70L478 70C490 70 498 76 504 84L530 126L172 126Z" fill="#C3CACF"/>
+<path d="M186 124L210 82C214 77 220 74 228 74L474 74C484 74 492 79 497 86L524 124Z" fill="#14202A"/>
+<path d="M330 74V200M440 74V196M186 130L182 198M524 128L528 190" stroke="#00000033" stroke-width="2" fill="none"/>
+<path d="M40 150L120 140" stroke="#E8FBFF" stroke-width="5" stroke-linecap="round"/>
+<path d="M548 140L558 172" stroke="#E5484D" stroke-width="6" stroke-linecap="round"/>
+<path d="M276 146H300M388 146H412M494 146H508" stroke="#00000055" stroke-width="3" stroke-linecap="round"/>
+<path d="M36 196H560" stroke="#20282D" stroke-width="10" stroke-linecap="round" opacity=".55"/>
+<g><circle cx="157" cy="206" r="40" fill="#0C1114"/><circle cx="157" cy="206" r="26.4" fill="#3A454C"/><line x1="157" y1="206" x2="181.8" y2="206.0" stroke="#AEB8BE" stroke-width="4" stroke-linecap="round"/><line x1="157" y1="206" x2="164.7" y2="229.6" stroke="#AEB8BE" stroke-width="4" stroke-linecap="round"/><line x1="157" y1="206" x2="136.9" y2="220.6" stroke="#AEB8BE" stroke-width="4" stroke-linecap="round"/><line x1="157" y1="206" x2="136.9" y2="191.4" stroke="#AEB8BE" stroke-width="4" stroke-linecap="round"/><line x1="157" y1="206" x2="164.7" y2="182.4" stroke="#AEB8BE" stroke-width="4" stroke-linecap="round"/><circle cx="157" cy="206" r="6.4" fill="#1B2328"/></g><g><circle cx="435" cy="206" r="40" fill="#0C1114"/><circle cx="435" cy="206" r="26.4" fill="#3A454C"/><line x1="435" y1="206" x2="459.8" y2="206.0" stroke="#AEB8BE" stroke-width="4" stroke-linecap="round"/><line x1="435" y1="206" x2="442.7" y2="229.6" stroke="#AEB8BE" stroke-width="4" stroke-linecap="round"/><line x1="435" y1="206" x2="414.9" y2="220.6" stroke="#AEB8BE" stroke-width="4" stroke-linecap="round"/><line x1="435" y1="206" x2="414.9" y2="191.4" stroke="#AEB8BE" stroke-width="4" stroke-linecap="round"/><line x1="435" y1="206" x2="442.7" y2="182.4" stroke="#AEB8BE" stroke-width="4" stroke-linecap="round"/><circle cx="435" cy="206" r="6.4" fill="#1B2328"/></g>
+<text x="300" y="254" text-anchor="middle" font-family="Arial, sans-serif" font-size="12" fill="#7C8A92">AION V · Elite</text>
+</svg>

@@ -27,6 +27,8 @@ class Action:
     warning: str
 
 
+_SEAT_NAMES = {1: "driver seat", 2: "front passenger seat", 3: "rear left seat", 4: "rear right seat"}
+
 ACTIONS: dict[str, Action] = {a.name: a for a in (
     Action("climate_on", "aircon-on", "climate", True, "Start climate (Auto)",
            "The air-conditioning will run in the parked car for the chosen time and use battery."),
@@ -35,12 +37,48 @@ ACTIONS: dict[str, Action] = {a.name: a for a in (
            "Adjusts the target temperature of A/C that is already running."),
     Action("climate_fan", "aircon-manual-on", "climate", True, "Start climate with fan speed",
            "The air-conditioning will run manually at the chosen fan speed and use battery."),
+    # Manual start with any of fan speed, airflow outlet, air source and compressor (fan only).
+    Action("climate_manual", "aircon-manual-on", "climate", True, "Start climate (manual)",
+           "The air-conditioning will run manually with these settings and use battery."),
     Action("lock", "lock", "doors", False, "Lock doors", ""),
     Action("unlock", "unlock", "doors", True, "Unlock doors",
            "The doors will unlock remotely. Anyone near the car could open it."),
     Action("windows_close", "window-close", "windows", False, "Close windows", ""),
     Action("windows_open", "window-open", "windows", True, "Open windows",
            "The windows will open remotely. Rain or theft risk."),
+    Action("tailgate_open", "tailgate-open", "tailgate", True, "Open tailgate",
+           "The tailgate will open remotely. Make sure nothing and no one is behind the car."),
+    Action("tailgate_close", "tailgate-close", "tailgate", True, "Close tailgate",
+           "The tailgate will close remotely. Make sure nothing and no one is in its way."),
+    Action("sunroof_open", "sunroof-open", "sunroof", True, "Open sunroof", "Rain or theft risk."),
+    Action("sunroof_close", "sunroof-close", "sunroof", False, "Close sunroof", ""),
+    Action("horn_on", "horn-on", "horn", True, "Sound horn",
+           "The horn will sound at the car now. Use it to find your car, not to signal people."),
+    Action("horn_off", "horn-off", "horn", False, "Stop horn", ""),
+    Action("flash_on", "flash-on", "lights", True, "Flash lights",
+           "The car's lights will flash now. The car must be parked with its hazard lights off."),
+    Action("flash_off", "flash-off", "lights", False, "Stop flashing", ""),
+    Action("sterilisation_on", "antivirus-on", "sterilisation", True, "Start cabin sterilisation",
+           "Hot-air sterilisation runs for about 30 minutes in the parked, locked car with the windows closed. "
+           "Nobody may be inside."),
+    Action("sterilisation_off", "antivirus-off", "sterilisation", False, "Stop cabin sterilisation", ""),
+    Action("ventilate_on", "ventilate-on", "ventilation", True, "Start cabin ventilation",
+           "The car ventilates the cabin in the parked car; the windows may open slightly."),
+    Action("ventilate_off", "ventilate-off", "ventilation", False, "Stop cabin ventilation", ""),
+    *(Action(f"seat_{i}_ventilation", f"seat-{i}-ventilation-on", f"seat_{i}_ventilation", True,
+             f"Set {_SEAT_NAMES[i]} ventilation",
+             "Seat ventilation runs for up to 30 minutes and uses battery. The car must be locked and switched off.")
+      for i in range(1, 5)),
+    Action("precondition_on", "battery-precondition", "battery_precondition", True, "Start battery preconditioning",
+           "The car heats or cools the battery now and uses energy. It must be locked and switched off."),
+    Action("precondition_off", "battery-precondition-off", "battery_precondition", False,
+           "Cancel battery preconditioning", ""),
+    Action("charger_unlock", "charger-unlock", "charger_unlock", True, "Unlock charging connector",
+           "The connector unlocks now: charging may stop and anyone could unplug the cable."),
+    Action("charge_now", "charge-now", "charge_control", True, "Charge now",
+           "The car charges whenever it is plugged in, ignoring its saved window until you resume the schedule."),
+    Action("charge_resume", "charge-resume", "charge_control", True, "Resume charging schedule",
+           "The car returns to the charging window it last reported."),
 )}
 
 TRUSTED_SOURCES = {"vehicle_equipment", "confirmed_command"}
@@ -59,6 +97,15 @@ def availability(action: Action, caps: Capabilities | None, ranges: dict[str, tu
         return {"state": "unknown", "reason": "The vehicle capability list does not confirm remote control."}
     if action.name == "climate_fan" and not ranges.get("fan_speeds"):
         return {"state": "unsupported", "reason": "The vehicle lists no remote fan speeds."}
+    if action.name == "climate_manual" and not any(
+            ranges.get(k) for k in ("fan_speeds", "blowing_modes", "cycling_modes")):
+        return {"state": "unsupported", "reason": "The vehicle lists no remote fan, airflow or air-source choices."}
+    if action.name.startswith("seat_") and not ranges.get(f"{action.feature}_levels"):
+        return {"state": "unsupported", "reason": "The vehicle lists no remote levels for this seat."}
+    if action.name in ("precondition_on", "precondition_off"):
+        mode = 1 if action.name == "precondition_on" else 0
+        if mode not in (ranges.get("battery_precondition_modes") or ()):
+            return {"state": "unsupported", "reason": "The vehicle does not list this preconditioning mode."}
     verified = cmd.state is Support.SUPPORTED
     return {"state": "available",
             "reason": "Confirmed by a successful result." if verified
@@ -79,12 +126,16 @@ def validate_params(action: Action, params: Any, ranges: dict[str, tuple[int, ..
     if not isinstance(params, dict):
         raise ValueError("params must be an object")
     allowed = {"climate_on": {"temperature", "minutes"}, "climate_temperature": {"temperature"},
-               "climate_fan": {"temperature", "minutes", "fan_speed"}}.get(action.name, set())
+               "climate_fan": {"temperature", "minutes", "fan_speed"},
+               "climate_manual": {"temperature", "minutes", "fan_speed", "blowing_mode", "cycling_mode",
+                                  "compressor"}}.get(action.name, set())
+    if action.name.startswith("seat_"):
+        allowed = {"level"}
     extra = set(params) - allowed
     if extra:
         raise ValueError(f"unexpected parameter(s): {', '.join(sorted(extra))}")
     out: dict[str, Any] = {}
-    if action.name in {"climate_on", "climate_temperature", "climate_fan"}:
+    if action.name in {"climate_on", "climate_temperature", "climate_fan", "climate_manual"}:
         temperature = params.get("temperature", 24)
         minutes = params.get("minutes", 15)
         if isinstance(temperature, bool) or isinstance(minutes, bool):
@@ -105,7 +156,34 @@ def validate_params(action: Action, params: Any, ranges: dict[str, tuple[int, ..
         if type(speed) is not int or speed not in speeds:
             raise ValueError(f"fan_speed must be one of {', '.join(map(str, speeds)) or 'none'}")
         out["fan_speed"] = lib_commands.validate_fan_speed(speed)
+    if action.name == "climate_manual":
+        for key, rkey in (("fan_speed", "fan_speeds"), ("blowing_mode", "blowing_modes"),
+                          ("cycling_mode", "cycling_modes")):
+            value = params.get(key)
+            if value is None:
+                continue                     # omitted: the car keeps its current setting
+            choices = ranges.get(rkey) or ()
+            if type(value) is not int or value not in choices:
+                raise ValueError(f"{key} must be one of {', '.join(map(str, choices)) or 'none'}")
+            out[key] = value
+        compressor = params.get("compressor", True)
+        if type(compressor) is not bool:
+            raise ValueError("compressor must be true or false")
+        out["compressor"] = compressor
+    if action.name.startswith("seat_"):
+        lvl = params.get("level")
+        levels = (0, *(ranges.get(f"{action.feature}_levels") or ()))
+        if type(lvl) is not int or lvl not in levels:
+            raise ValueError(f"level must be one of {', '.join(map(str, levels))}")
+        out["seat"] = int(action.feature.split("_")[1])
+        out["level"] = lib_commands.validate_seat_level(lvl)
     return out
+
+
+# Actions sent as the library catalog command with no parameters.
+_CATALOG_ONLY = frozenset({"tailgate_open", "tailgate_close", "sunroof_open", "sunroof_close", "horn_on", "horn_off",
+                           "flash_on", "flash_off", "sterilisation_on", "sterilisation_off", "ventilate_on",
+                           "ventilate_off", "precondition_on", "precondition_off", "charger_unlock"})
 
 
 async def dispatch(client: Any, action: Action, vin: str, kwargs: dict[str, Any]) -> Any:
@@ -119,6 +197,19 @@ async def dispatch(client: Any, action: Action, vin: str, kwargs: dict[str, Any]
     if action.name == "climate_fan":
         return await client.climate_manual_on(vin, temperature=kwargs["temperature"], minutes=kwargs["minutes"],
                                               fan_speed=kwargs["fan_speed"])
+    if action.name == "climate_manual":
+        return await client.climate_manual_on(
+            vin, temperature=kwargs["temperature"], minutes=kwargs["minutes"], fan_speed=kwargs.get("fan_speed"),
+            blowing_mode=kwargs.get("blowing_mode"), cycling_mode=kwargs.get("cycling_mode"),
+            compressor=kwargs["compressor"])
+    if action.name.startswith("seat_"):
+        return await client.set_seat_ventilation_level(vin, kwargs["seat"], kwargs["level"])
+    if action.name == "charge_now":
+        return await client.charge_now(vin)
+    if action.name == "charge_resume":
+        return await client.resume_schedule(vin)
+    if action.name in _CATALOG_ONLY:
+        return await client.command(vin, ACTIONS[action.name].command)
     if action.name == "lock":
         return await client.lock(vin)
     if action.name == "unlock":

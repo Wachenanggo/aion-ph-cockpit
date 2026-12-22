@@ -14,8 +14,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/styles.css?v=1.3.1">
-<script src="/static/app.js?v=1.3.1" defer></script>
+<link rel="stylesheet" href="/static/styles.css?v=1.4.0">
+<script src="/static/app.js?v=1.4.0" defer></script>
 </head>
 <body>
 <!-- Icon sprite: one set of stroke icons, referenced with <use>. -->
@@ -224,6 +224,11 @@
         </header>
 
         <div id="stale-banner" class="banner warn hidden" role="status"></div>
+        <div id="auth-banner" class="banner warn hidden" role="alert">
+          <span id="auth-text">GAC ended the account session, usually because the official app signed in.</span>
+          <button id="btn-auth-retry" class="ghost small" type="button">Retry</button>
+          <button id="btn-auth-signin" class="ghost small" type="button">Sign in again</button>
+        </div>
         <div id="cmd-status" class="banner hidden" role="status" aria-live="polite"></div>
 
         <div class="dash" id="dash">
@@ -236,10 +241,15 @@
                 <h2 id="veh-name" class="hero-title">AION UT</h2>
                 <span id="veh-sub" class="chip">Waiting for vehicle data</span>
                 <span id="vehicle-online" class="pill">Status unknown</span>
+                <button id="btn-profile" class="profile-chip" type="button" aria-haspopup="dialog">
+                  <span id="profile-name">Select vehicle</span><span id="profile-badge" class="badge-mini">—</span>
+                  <svg class="ico chev" aria-hidden="true"><use href="#i-chevron"/></svg>
+                </button>
               </header>
               <div class="hero-body">
                 <div class="hero-visual">
-                  <svg class="car-art" viewBox="0 0 600 236" role="img" aria-label="Side view illustration of a compact AION hatchback">
+                  <img id="veh-img" class="car-photo hidden" alt="" width="600" height="260">
+                  <svg id="car-fallback" class="car-art" viewBox="0 0 600 236" role="img" aria-label="Side view illustration of a compact AION hatchback">
                     <ellipse class="car-glow" cx="300" cy="212" rx="270" ry="18"/>
                     <path class="car-body" d="M70 184C58 182 54 170 56 156L60 142C62 132 70 126 84 123L180 108C200 104 214 96 228 86L262 66C274 59 288 56 302 56L438 56C456 56 468 62 478 72L512 104C522 112 534 118 540 128L546 150C548 166 544 180 532 184L478 184A48 48 0 0 0 382 184L220 184A48 48 0 0 0 124 184Z"/>
                     <path class="car-roof" d="M262 66C274 59 288 56 302 56L438 56C456 56 468 62 478 72"/>
@@ -307,8 +317,13 @@
               <div class="charge-foot">
                 <div class="foot-chip"><svg class="ico" aria-hidden="true"><use href="#i-chart"/></svg><span><b>Schedule</b><small id="charge-mode">—</small></span></div>
                 <div class="foot-chip"><svg class="ico" aria-hidden="true"><use href="#i-plug"/></svg><span><b>Connector</b><small id="charge-connector">—</small></span></div>
-                <div class="foot-chip"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg><span><b>Monitor only</b><small>No charge commands</small></span></div>
+                <div class="foot-chip"><svg class="ico" aria-hidden="true"><use href="#i-eye"/></svg><span><b>Current limit</b><small id="charge-limit-note">Read-only</small></span></div>
               </div>
+              <details class="more" id="charge-more">
+                <summary>Charging controls</summary>
+                <div class="action-grid" id="charge-buttons"></div>
+                <p class="micro" id="charge-modes"></p>
+              </details>
             </section>
 
             <!-- Range -->
@@ -403,6 +418,19 @@
                 </div>
                 <div class="action-grid" id="climate-buttons"></div>
               </div>
+              <details class="more" id="climate-more">
+                <summary>More climate controls</summary>
+                <div class="field-row three">
+                  <label for="airflow-mode">Airflow
+                    <select id="airflow-mode"></select>
+                  </label>
+                  <label for="circulation-mode">Air source
+                    <select id="circulation-mode"></select>
+                  </label>
+                  <label class="check" for="compressor-on"><input id="compressor-on" type="checkbox" checked>Compressor (off = fan only)</label>
+                </div>
+                <div class="action-grid" id="climate-more-buttons"></div>
+              </details>
             </section>
 
             <!-- Tyres -->
@@ -460,9 +488,41 @@
                 <dl class="aq-side">
                   <div><svg class="ico" aria-hidden="true"><use href="#i-recirc"/></svg><dt>Interior circulation</dt><dd id="aq-circ">—</dd></div>
                   <div><svg class="ico" aria-hidden="true"><use href="#i-thermo"/></svg><dt>Cabin temperature</dt><dd id="aq-cabin">—</dd></div>
-                  <div><svg class="ico" aria-hidden="true"><use href="#i-leaf"/></svg><dt>Air purification</dt><dd class="na">Not reported</dd></div>
+                  <div><svg class="ico" aria-hidden="true"><use href="#i-leaf"/></svg><dt>Air purification</dt><dd id="aq-purifier" class="na">Not reported</dd></div>
                 </dl>
               </div>
+              <details class="more" id="env-more">
+                <summary>All environment sensors</summary>
+                <ul class="sensor-list" id="env-sensors"></ul>
+              </details>
+            </section>
+
+            <!-- Quick controls -->
+            <section id="quick" class="panel quick" aria-labelledby="quick-title">
+              <header class="panel-head">
+                <h2 id="quick-title"><svg class="ico" aria-hidden="true"><use href="#i-horn"/></svg>Quick Controls</h2>
+              </header>
+              <div class="access-grid" id="quick-grid"></div>
+              <p class="micro" id="quick-note">Each command asks first and shows the car's own answer.</p>
+            </section>
+
+            <!-- Seats -->
+            <section id="seats" class="panel seats" aria-labelledby="seats-title">
+              <header class="panel-head">
+                <h2 id="seats-title"><svg class="ico" aria-hidden="true"><use href="#i-fan"/></svg>Seats</h2>
+              </header>
+              <ul class="seat-list" id="seat-list"></ul>
+              <p class="micro" id="seat-note">Only seats the car lists as remotely controllable get buttons.</p>
+            </section>
+
+            <!-- Variant equipment and capability registry -->
+            <section id="equipment" class="panel equipment" aria-labelledby="equipment-title">
+              <header class="panel-head">
+                <h2 id="equipment-title"><svg class="ico" aria-hidden="true"><use href="#i-list"/></svg>Vehicle Profile &amp; Capabilities</h2>
+                <span id="equipment-pill" class="pill">—</span>
+              </header>
+              <p class="micro" id="equipment-verification"></p>
+              <div id="registry-groups" class="registry"></div>
             </section>
 
             <!-- Battery -->
@@ -472,6 +532,11 @@
               </header>
               <svg class="soc-bar" viewBox="0 0 100 8" preserveAspectRatio="none" aria-hidden="true"><rect class="track" width="100" height="8"/><rect id="soc-bar-fill" class="fill" width="0" height="8"/></svg>
               <dl class="kv compact" id="kv-battery"></dl>
+              <details class="more" id="precondition-more">
+                <summary>Battery preconditioning</summary>
+                <dl class="kv compact" id="kv-precondition"></dl>
+                <div class="action-grid" id="precondition-buttons"></div>
+              </details>
             </section>
 
             <!-- Reports: charging history -->
@@ -626,6 +691,19 @@
     </div>
   </section>
 </main>
+
+<dialog id="profile-dialog" aria-labelledby="profile-title">
+  <form method="dialog">
+    <h2 id="profile-title">Choose your vehicle</h2>
+    <p id="profile-detect" class="micro"></p>
+    <div id="profile-options" class="profile-options"></div>
+    <p class="micro">Your choice changes the picture and the equipment list. Remote controls always follow what the car itself reports. Stored on this device only.</p>
+    <div class="row end">
+      <button id="profile-auto" class="ghost small" type="button">Use detection</button>
+      <button value="cancel" class="ghost small" type="submit">Close</button>
+    </div>
+  </form>
+</dialog>
 
 <dialog id="confirm-dialog" aria-labelledby="confirm-title">
   <form method="dialog">

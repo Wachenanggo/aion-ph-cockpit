@@ -87,11 +87,17 @@ def test_frontend_never_stores_credentials():
     js = (STATIC / "app.js").read_text()
     for forbidden in ("sessionStorage", "indexedDB", "document.cookie"):
         assert forbidden not in js
-    # The only device storage is the appearance choice, under one fixed key, holding auto/light/dark.
+    # Device storage holds two preferences under fixed keys: the appearance (auto/light/dark) and the
+    # chosen vehicle profile per opaque vehicle id. Nothing about the account, the session or the car's data.
     uses = re.findall(r"localStorage\.(\w+)\(([^,)]*)", js)
     assert uses, "theme preference should be remembered"
-    assert {(m, arg.strip()) for m, arg in uses} <= {("getItem", "THEME_KEY"), ("setItem", "THEME_KEY")}
+    assert {(m, arg.strip()) for m, arg in uses} == {("getItem", "THEME_KEY"), ("setItem", "THEME_KEY"),
+                                                    ("getItem", "PROFILE_KEY"), ("setItem", "PROFILE_KEY")}
     assert 'const THEME_KEY = "aion-ph-theme";' in js
+    assert 'const PROFILE_KEY = "aion-ph-vehicle-profile";' in js
+    # The profile map is keyed by the server's opaque vehicle id, never the VIN.
+    store = js[js.index("function rememberProfile"):js.index("async function loadFeatures")]
+    assert "state.vehicle.id" in store and "vin" not in store.lower()
 
 
 def test_session_conflict_warning_shown_before_sign_in():

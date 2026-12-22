@@ -1,0 +1,87 @@
+{
+  "id": "aion_v_premium_ph",
+  "model": "AION V",
+  "variant": "Premium (Philippines)",
+  "market": "PH",
+  "body": "Mid-size SUV",
+  "image": "/static/vehicles/aion_v_premium.svg",
+  "match": {
+    "model_patterns": [
+      "^aion\\s*v\\b"
+    ],
+    "variant_patterns": [
+      "\\bpremium\\b"
+    ]
+  },
+  "verification": "From public Philippine listings (GAC Philippines, Zigwheels PH), not from this car. Items marked unverified need checking against the official PH spec sheet or the car itself. Remote control follows the car's own capability list.",
+  "equipment": {
+    "driver_seat_ventilation": {
+      "fitted": true,
+      "source": "ph_specification_public"
+    },
+    "passenger_seat_ventilation": {
+      "fitted": true,
+      "source": "ph_specification_public"
+    },
+    "rear_seat_ventilation": {
+      "fitted": null,
+      "source": "specification_unverified"
+    },
+    "seat_heating": {
+      "fitted": null,
+      "source": "specification_unverified"
+    },
+    "massage_seats": {
+      "fitted": true,
+      "source": "ph_specification_public",
+      "note": "Eight-point massage, front seats"
+    },
+    "sunroof": {
+      "fitted": true,
+      "source": "ph_specification_public",
+      "note": "Panoramic, with electric sunshade"
+    },
+    "powered_tailgate": {
+      "fitted": null,
+      "source": "specification_unverified"
+    },
+    "tyre_pressure_monitoring_remote": {
+      "fitted": null,
+      "source": "specification_unverified"
+    },
+    "pm25_sensor": {
+      "fitted": null,
+      "source": "specification_unverified"
+    },
+    "air_purifier": {
+      "fitted": null,
+      "source": "specification_unverified"
+    },
+    "cabin_sterilisation": {
+      "fitted": null,
+      "source": "specification_unverified"
+    },
+    "fridge": {
+      "fitted": null,
+      "source": "specification_unverified"
+    },
+    "heated_steering_wheel": {
+      "fitted": null,
+      "source": "specification_unverified"
+    },
+    "battery_preconditioning": {
+      "fitted": null,
+      "source": "specification_unverified"
+    },
+    "battery_capacity": {
+      "fitted": null,
+      "source": "specification_unverified",
+      "note": "Sources disagree: 64.5 kWh or 75.3 kWh"
+    }
+  },
+  "unsupported": [
+    "Remote hazard lights",
+    "Remote headlights",
+    "Charging-current limit (no write command in the API)"
+  ]
+}

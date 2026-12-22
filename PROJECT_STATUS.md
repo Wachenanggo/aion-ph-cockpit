@@ -64,3 +64,28 @@ _Last updated: 2026-12-21_
   `hazards_or_indicator_on`.
 - Access tiles send lock/unlock/windows only when the capability list marks them available, through the same
   confirmation flow. The A/C button uses `climate_on` / `climate_off` the same way.
+
+## 2026-12-22 — v1.3.1 service-worker fix
+
+- Shell assets load network-first with versioned URLs (`?v=`), so a new release no longer pairs new HTML with an
+  old cached script ("Connecting to your cockpit…" stuck).
+
+## 2026-12-22 — v1.4.0 vehicle profiles and native-app controls (additive)
+
+- Profiles in `app/vehicle_profiles/*.json` (AION UT PH, AION V PH Elite, AION V PH Premium), loaded and detected
+  by `app/services/profiles.py`. Selector chip in the hero with Detected / Manual badge and a dialog with
+  thumbnails; choice kept per opaque vehicle id on the device. Illustrations in `app/static/vehicles/`.
+- Capability registry `app/services/feature_registry.py`: per feature, equipment (profile), API read (car's
+  level) and API control (command catalog + car + policy) kept apart; states control_available / read_only /
+  supported / unsupported / specification_unverified / unknown. `GET /api/vehicle/features?profile=`.
+- Capability lists are normalized (numeric strings, whole floats) before the library parses them.
+- New gated actions in `command_policy.py`: horn, flash, tailgate, sunroof, climate_manual (fan, airflow, air
+  source, compressor), sterilisation, cabin ventilation, seat 1–4 ventilation level, preconditioning on/off,
+  charge now, resume schedule, connector unlock. No hazard, headlight, locator or current-limit action exists.
+- Status payload gains `seats`, `precondition`, `security` and `environment` (value, unit, validity, time,
+  source, availability, error per sensor). PM2.5 suppressed when the car lists no sensor.
+- Alerts return `state: session_expired` when GAC ends the session; the UI shows a banner with Retry and
+  Sign in again and never re-authenticates by itself.
+- New cards: Quick Controls, Seats, Vehicle Profile & Capabilities; expandable More climate controls, Charging
+  controls, Battery preconditioning and All environment sensors. Existing layout, sidebar and terminal unchanged.
+- Tests: `tests/test_multivehicle.py` plus contract tests (214 tests in total, all passing locally).

@@ -25,7 +25,7 @@ from .._vendor.gac_connect.session import MemoryStore, Session
 from ..config import Settings
 from ..errors import AppError, map_gac_error
 from ..security.sessions import AppSession, PendingLogin, TrackedCommand
-from . import command_policy, probe
+from . import command_policy, feature_registry, probe, profiles
 from .vehicle_view import capability_payload, reading_point, status_payload, vehicle_id, vehicle_summary
 
 _LOGGER = logging.getLogger(__name__)
@@ -214,6 +214,8 @@ class GacService:
             _LOGGER.info("capability list unavailable: %s", type(err).__name__)
             return
         s.capability_raw = data if isinstance(data, dict) else None
+        # Whole numbers sent as "7" or 7.0 are made integers first; the parser accepts integers only.
+        data = feature_registry.normalize_capabilities(data)
         flags = equipment_from_capabilities(data)
         if flags:
             s.capabilities.observe_equipment(flags, replace=True)
@@ -289,16 +291,47 @@ class GacService:
         v = self._selected(s)
         now = time.time()
         if s.alerts_cache is not None and now - s.alerts_cache[0] < max_age:
-            return {"available": True, "read_at": int(s.alerts_cache[0] * 1000), "items": s.alerts_cache[1]}
+            return {"available": True, "state": "ok", "read_at": int(s.alerts_cache[0] * 1000),
+                    "items": s.alerts_cache[1]}
         try:
             page = await s.client.get_alarms(v.vin)
             items = probe.alerts_payload(page)
         except (GacError, aiohttp.ClientError, TimeoutError) as err:
             _LOGGER.info("alert list unavailable: %s", type(err).__name__)
-            return {"available": False, "read_at": None, "items": [],
-                    "reason": map_gac_error(err, during="alert list").message}
+            app_err = map_gac_error(err, during="alert list")
+            # Never keep showing an older list once GAC has refused: it is no longer current.
+            s.alerts_cache = None
+            expired = app_err.code in {"gac_account_session_ended", "gac_session_expired"}
+            return {"available": False, "state": "session_expired" if expired else "unavailable",
+                    "read_at": None, "items": [], "reason": app_err.message}
         s.alerts_cache = (now, items)
-        return {"available": True, "read_at": int(now * 1000), "items": items}
+        return {"available": True, "state": "ok", "read_at": int(now * 1000), "items": items}
+
+    # ---- vehicle profile and feature registry ------------------------------
+    async def features(self, s: AppSession, profile_id: Any) -> dict[str, Any]:
+        """Detection, the chosen profile and the capability registry for the selected vehicle.
+
+        ``profile_id`` is the user's manual choice (or None). The choice only changes the
+        equipment shown; remote control always follows the car's capability list.
+        """
+        v = self._selected(s)
+        if s.capability_source == "unavailable":
+            await self._load_capabilities(s, v)
+        detection = profiles.detect(v.model)
+        manual = profiles.get_profile(profile_id)
+        if profile_id not in (None, "") and manual is None:
+            raise AppError(422, "unknown_profile", "Unknown vehicle profile.")
+        chosen = manual or profiles.get_profile(detection["profile"])
+        actions = {name: command_policy.availability(a, s.capabilities, s.capability_ranges)
+                   for name, a in command_policy.ACTIONS.items()}
+        registry = feature_registry.build(s.capability_raw, actions, chosen)
+        return {
+            "detection": detection,
+            "profile": chosen,
+            "selection": "manual" if manual else ("detected" if chosen else "none"),
+            "profiles": profiles.profile_summaries(),
+            **registry,
+        }
 
     # ---- commands --------------------------------------------------------
     async def run_command(self, s: AppSession, name: Any, params: Any, confirmed: Any) -> dict[str, Any]:

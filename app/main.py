@@ -29,6 +29,9 @@ from .services.gac_service import GacService
 
 _LOGGER = logging.getLogger("app")
 
+_REVALIDATE = frozenset({"/", "/sw.js", "/offline.html", "/manifest.webmanifest"})
+_UNVERSIONED = frozenset({"/static/app.js", "/static/styles.css"})
+
 CSP = ("default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; "
        "connect-src 'self'; manifest-src 'self'; worker-src 'self'; font-src 'self'; "
        "frame-ancestors 'none'; base-uri 'none'; form-action 'self'; object-src 'none'")
@@ -119,7 +122,9 @@ class SecurityHeadersMiddleware(BaseHTTPMiddleware):
         path = request.url.path
         if path.startswith("/api/") or path in {"/healthz", "/readyz"}:
             h["Cache-Control"] = "no-store"
-        elif path == "/sw.js":
+        elif path in _REVALIDATE or (path in _UNVERSIONED and not request.url.query):
+            # The page, the worker and unversioned asset URLs must be checked with the server on every
+            # load, so a browser never runs an older release's script against a newer page.
             h["Cache-Control"] = "no-cache"
         duration = round((time.perf_counter() - start) * 1000, 1)
         if path.startswith("/api/"):

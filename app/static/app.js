@@ -214,6 +214,20 @@
   /* ==================================================================
    * Boot and sign-in (flow unchanged from the earlier release)
    * ================================================================== */
+  // The release this script belongs to. If the server runs a newer one, this page is a leftover
+  // copy: load the current page once. The ?r= marker stops a loop if the reload still lands here.
+  const APP_VERSION = "1.4.1";
+  function reloadIfOutdated(serverVersion) {
+    const params = new URLSearchParams(window.location.search);
+    if (!serverVersion || serverVersion === APP_VERSION) {
+      if (params.has("r")) window.history.replaceState(null, "", window.location.pathname + window.location.hash);
+      return false;
+    }
+    if (params.get("r") === serverVersion) return false;
+    window.location.replace("/?r=" + encodeURIComponent(serverVersion) + window.location.hash);
+    return true;
+  }
+
   async function boot() {
     show("view-loading");
     setConn("muted", "Connecting…", 0);
@@ -223,6 +237,7 @@
       state.csrf = s.csrf;
       fillRegions(s);
       api("/api/version").then((v) => {
+        if (reloadIfOutdated(v.app)) return;
         const text = "v" + v.app + " · library " + v.gac_connect_library;
         $("version").textContent = text;
         $("version-foot").textContent = text;

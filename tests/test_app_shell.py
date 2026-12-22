@@ -126,3 +126,14 @@ def test_page_assets_are_versioned_with_the_release():
     sw = (STATIC / "sw.js").read_text()
     assert f'const VERSION = "aion-ph-v{__version__}";' in sw
     assert "cached || network" not in sw
+
+
+def test_script_knows_its_release_and_page_is_always_revalidated(browser):
+    from app import __version__
+    client = browser.c
+    js = (STATIC / "app.js").read_text()
+    assert f'const APP_VERSION = "{__version__}";' in js
+    assert "reloadIfOutdated(v.app)" in js
+    assert client.get("/").headers["cache-control"] == "no-cache"
+    assert client.get("/static/app.js").headers["cache-control"] == "no-cache"
+    assert "cache-control" not in client.get(f"/static/app.js?v={__version__}").headers

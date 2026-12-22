@@ -89,3 +89,10 @@ _Last updated: 2026-12-21_
 - New cards: Quick Controls, Seats, Vehicle Profile & Capabilities; expandable More climate controls, Charging
   controls, Battery preconditioning and All environment sensors. Existing layout, sidebar and terminal unchanged.
 - Tests: `tests/test_multivehicle.py` plus contract tests (214 tests in total, all passing locally).
+
+## 2026-12-22 — v1.4.1 no stale page after a release
+
+- `/`, `/sw.js`, `/offline.html`, the manifest and unversioned `app.js` / `styles.css` are sent with
+  `Cache-Control: no-cache`, so the browser checks with the server on every load.
+- The script knows its release (`APP_VERSION`); if `/api/version` reports another, the page reloads once
+  (`/?r=<version>` stops a loop). Seen live: an iPad kept running 1.3.x after 1.4.0 was deployed.

@@ -1209,6 +1209,8 @@
 
   // Charging schedule. The form starts from what the car reports and is sent only by its button.
   const DAYS = ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"];   // bit 0 … bit 6
+  // The car stores weekdays, so "every other day" is Mon, Wed, Fri, Sun (Sunday and Monday are both charged).
+  const REPEATS = [["Once", 0], ["Every day", 127], ["Every other day", 85], ["Mon–Fri", 31]];
   function daysText(mask) {
     if (mask === 127) return "every day";
     return DAYS.filter((_, i) => mask & (1 << i)).join(", ");
@@ -1256,8 +1258,9 @@
     const soc = $("sched-end").value === "soc";
     $("sched-stop-label").classList.toggle("hidden", soc);
     $("sched-days").querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", String(Boolean(state.days & (1 << i)))));
+    $("sched-repeat").querySelectorAll("button").forEach((b, i) => b.setAttribute("aria-pressed", String(state.days === REPEATS[i][1])));
     const start = $("sched-start").value, stop = $("sched-stop").value;
-    $("sched-summary").textContent = !start || (!soc && !stop) ? "Choose the times. Pick days to repeat, or no day for one time only."
+    $("sched-summary").textContent = !start || (!soc && !stop) ? "Choose the times. Then choose how often it repeats."
       : scheduleText({ start, stop, until_soc: soc, weekly: state.days });
   }
   function bindSchedule() {
@@ -1266,6 +1269,12 @@
       $(id).addEventListener("input", touched);
       $(id).addEventListener("change", touched);
     });
+    $("sched-repeat").replaceChildren(...REPEATS.map(([text, mask]) => {
+      const b = el("button", null, text);
+      b.type = "button";
+      b.addEventListener("click", () => { state.days = mask; touched(); });
+      return b;
+    }));
     $("sched-days").replaceChildren(...DAYS.map((d, i) => {
       const b = el("button", null, d);
       b.type = "button";

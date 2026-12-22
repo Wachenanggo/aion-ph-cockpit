@@ -409,6 +409,9 @@ dl.kv dd { margin: 0; text-align: right; font-weight: 600; font-size: .88rem; fo
 .sched-now { margin: 0 0 8px; font-size: .82rem; color: var(--muted); }
 .sched-now b { color: var(--text); }
 .sched input[type=time] { margin-top: 3px; min-width: 0; -webkit-appearance: none; appearance: none; }
+.repeat { display: grid; grid-template-columns: repeat(4, auto); margin-top: 10px; border-radius: var(--radius-sm); }
+.repeat button { min-height: 38px; padding: 4px 6px; }
+.repeat button[aria-pressed="true"] { background: var(--cyan); color: var(--cyan-ink); }
 .days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; margin: 10px 0 6px; }
 .days button { min-height: 40px; padding: 4px 0; font-size: .78rem; border: 1px solid var(--border); background: none; color: var(--muted); }
 .days button[aria-pressed="true"] { background: var(--cyan); border-color: var(--cyan); color: var(--cyan-ink); }

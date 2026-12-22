@@ -234,3 +234,10 @@ def test_climate_tiles_are_buttons_only_with_a_command():
     # Sterilise lives in its tile only, not also under More climate controls.
     more = JS[JS.index("function renderClimateMore"):JS.index("function renderChargeControls")]
     assert "sterilisation" not in more
+
+
+def test_schedule_repeat_shortcuts_match_the_cars_weekday_bits():
+    # Mon=1 ... Sun=64: every other day is Mon, Wed, Fri, Sun.
+    assert 1 + 4 + 16 + 64 == 85
+    for text, mask in (("Once", 0), ("Every day", 127), ("Every other day", 85), ("Mon–Fri", 31)):
+        assert f'["{text}", {mask}]' in JS

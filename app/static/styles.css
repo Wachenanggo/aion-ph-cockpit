@@ -451,9 +451,15 @@ dl.kv dd { margin: 0; text-align: right; font-weight: 600; font-size: .88rem; fo
 .ac-btn { display: inline-flex; align-items: center; gap: 8px; min-width: 110px; justify-content: center;
   border: 1px solid var(--accent-soft); background: var(--cyan-wash); color: var(--cyan); font-size: 1rem; }
 .ac-btn.on { background: var(--cyan); color: var(--cyan-ink); }
-.mode-tiles { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); margin-top: 12px; border: 1px solid var(--border);
+.mode-tiles { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); margin-top: 12px; border: 1px solid var(--border);
   border-radius: var(--radius-sm); background: var(--card-2); }
 .mt { display: flex; flex-direction: column; align-items: center; gap: 3px; padding: 10px 4px; font-size: .78rem; text-align: center; min-width: 0; }
+button.mt { background: none; border: 0; border-radius: 0; color: inherit; font-weight: inherit; min-height: 76px; }
+button.mt:not(:disabled) { cursor: pointer; }
+button.mt:not(:disabled):hover { background: var(--cyan-wash); }
+button.mt:not(:disabled) > span { font-weight: 700; }
+button.mt:not(:disabled) .ico { color: var(--text); }
+button.mt.on:not(:disabled) .ico { color: var(--cyan); }
 .mt + .mt { border-left: 1px solid var(--border); }
 .mt .ico { width: 22px; height: 22px; color: var(--muted); }
 .mt small { color: var(--muted); font-size: .68rem; }
@@ -776,7 +782,9 @@ details.more[open] > summary::before, .registry details[open] summary::before { 
   .climate-main { grid-template-columns: 1fr auto; }
   .steppers { grid-column: 1 / -1; grid-row: 2; }
   .temp-ctl { max-width: none; }
-  .mode-tiles { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  .mode-tiles { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .mt:nth-child(4) { border-left: 0; }
+  .mt:nth-child(n+4) { border-top: 1px solid var(--border); }
   .mt span { font-size: .66rem; }
   .inline-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .air-grid { grid-template-columns: minmax(0, 1fr); }

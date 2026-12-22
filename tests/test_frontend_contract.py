@@ -169,7 +169,7 @@ def test_access_tiles_send_only_available_actions():
 
 def test_each_vehicle_action_has_one_button():
     # Each action name appears once among the dashboard's button builders.
-    for action in ("horn_on", "flash_on", "climate_manual", "tailgate_open", "sunroof_open", "charger_unlock"):
+    for action in ("horn_on", "flash_on", "tailgate_open", "sunroof_open", "charger_unlock"):
         uses = re.findall(r'"' + action + r'"', JS)
         assert len(uses) == 1, (action, len(uses))
     assert '"climate_fan"' not in JS
@@ -220,5 +220,17 @@ def test_temperature_and_fan_have_their_own_labelled_steppers():
     fan = HTML[HTML.index('id="fan-down"'):HTML.index('id="fan-up"')]
     assert "#i-thermo" in temp and "Temperature" in temp and "#i-fan" not in temp
     assert "#i-fan" in fan and "Fan speed" in fan
-    step = JS[JS.index("function stepFan"):JS.index("function renderClimate(")]
+    step = JS[JS.index("function stepFan"):JS.index("function modeCommands")]
     assert "sendCommand" not in step
+
+
+def test_climate_tiles_are_buttons_only_with_a_command():
+    for tile in ("mt-recirc", "mt-auto", "mt-sterile"):
+        assert re.search(r'<button type="button" disabled id="' + tile + '"', HTML)
+    for tile in ("mt-front", "mt-rear", "mt-cool"):
+        assert f'<div id="{tile}"' in HTML
+    tiles = JS[JS.index("function renderModeTiles"):JS.index("function pressModeTile")]
+    assert "$(id).disabled = !c;" in tiles
+    # Sterilise lives in its tile only, not also under More climate controls.
+    more = JS[JS.index("function renderClimateMore"):JS.index("function renderChargeControls")]
+    assert "sterilisation" not in more

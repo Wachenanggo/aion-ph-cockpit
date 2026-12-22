@@ -218,7 +218,7 @@
    * ================================================================== */
   // The release this script belongs to. If the server runs a newer one, this page is a leftover
   // copy: load the current page once. The ?r= marker stops a loop if the reload still lands here.
-  const APP_VERSION = "1.4.4";
+  const APP_VERSION = "1.4.5";
   function reloadIfOutdated(serverVersion) {
     const params = new URLSearchParams(window.location.search);
     if (!serverVersion || serverVersion === APP_VERSION) {
@@ -756,6 +756,50 @@
     renderFan();
   }
 
+  // What each climate tile sends when pressed; null when the car does not list the command.
+  function modeCommands() {
+    const cl = state.status ? state.status.climate : {};
+    const usable = (name) => { const i = action(name); return i && i.state === "available" ? i : null; };
+    const manual = usable("climate_manual"), auto = usable("climate_on");
+    const sources = ((state.caps && state.caps.ranges) || {}).cycling_modes || [];
+    const target = cl.recirculation === "recirculate" ? 2 : 1;
+    const running = cl.sterilisation_on === null || cl.sterilisation_on === undefined
+      ? state.signal.sterilisation === true : cl.sterilisation_on;
+    const sterile = running ? "sterilisation_off" : "sterilisation_on";
+    return {
+      recirc: manual && sources.includes(target) ? {
+        action: "climate_manual", params: Object.assign(climateParams(), { cycling_mode: target, compressor: $("compressor-on").checked }),
+        info: Object.assign({}, manual, { label: target === 1 ? "Recirculate cabin air" : "Use fresh air", actKey: "tile_recirc",
+          warning: "This also switches the running A/C from Auto to manual and restarts its timer." }),
+      } : null,
+      auto: auto ? { action: "climate_on", params: climateParams(), info: Object.assign({}, auto, { actKey: "tile_auto" }) } : null,
+      sterile: usable(sterile) ? { action: sterile, info: usable(sterile), running } : null,
+    };
+  }
+  function renderModeTiles(cl) {
+    const cmd = modeCommands();
+    modeTile("mt-recirc", cl.recirculation === "recirculate" ? "On" : cl.recirculation === "fresh" ? "Fresh air" : "Not reported",
+      cl.recirculation === "recirculate");
+    modeTile("mt-auto", yn(cl.auto, "On", "Off") || "Not reported", cl.auto);
+    modeTile("mt-sterile", !cmd.sterile ? "Not available" : cmd.sterile.running ? "Tap to stop" : "Tap to start",
+      Boolean(cmd.sterile && cmd.sterile.running));
+    [["mt-recirc", cmd.recirc], ["mt-auto", cmd.auto], ["mt-sterile", cmd.sterile]].forEach(([id, c]) => {
+      $(id).disabled = !c;
+      $(id).classList.toggle("off", !c);
+      $(id).title = c ? c.info.label : "Not listed as a remote command for this car.";
+    });
+  }
+  function pressModeTile(name) {
+    const c = modeCommands()[name];
+    if (!c) return;
+    // The car applies the air source only while its A/C is running.
+    if (name === "recirc" && state.status.climate.ac_on === false) {
+      toast("Turn the A/C on first. The car changes the air source only while the A/C is running.");
+      return;
+    }
+    sendCommand(c.action, c.info, c.params);
+  }
+
   function renderClimate(st) {
     const cl = st.climate;
     const supported = cl.supported !== "unsupported";
@@ -768,11 +812,7 @@
     if (cl.target_temp_c !== null && cl.target_temp_c !== undefined && !state.tempTouched) state.temp = cl.target_temp_c;
     $("temp-value").textContent = state.temp.toFixed(1) + " °C";
     renderFan();
-    modeTile("mt-recirc", cl.recirculation === "recirculate" ? "On" : cl.recirculation === "fresh" ? "Fresh air" : "Not reported",
-      cl.recirculation === "recirculate");
-    modeTile("mt-auto", yn(cl.auto, "On", "Off") || "Not reported", cl.auto);
-    $("mt-recirc").classList.toggle("off", !cl.recirculation);
-    $("mt-auto").classList.toggle("off", cl.auto === null || cl.auto === undefined);
+    renderModeTiles(cl);
     // The A/C button sends a command only when the vehicle lists remote climate as available.
     const acts = (state.caps && state.caps.actions) || {};
     const want = cl.ac_on === true ? "climate_off" : "climate_on";
@@ -1036,6 +1076,11 @@
       state.temp = Math.min(state.tempRange[1], state.temp + 0.5);
       $("temp-value").textContent = state.temp.toFixed(1) + " °C";
     });
+    [["mt-recirc", "recirc", ["tile_recirc"]], ["mt-auto", "auto", ["tile_auto"]],
+     ["mt-sterile", "sterile", ["sterilisation_on", "sterilisation_off"]]].forEach(([id, name, keys]) => {
+      markAct($(id), ...keys);
+      $(id).addEventListener("click", () => pressModeTile(name));
+    });
     markAct($("ac-toggle"), "climate_on", "climate_off");
     $("ac-toggle").addEventListener("click", () => {
       const on = state.status && state.status.climate.ac_on === true;
@@ -1203,7 +1248,7 @@
   async function sendCommand(action, info, params) {
     const signal = SIGNAL_RE.exec(action);
     const stopping = signal !== null && signal[2] === "off";
-    const key = params && params.level !== undefined ? action + ":" + params.level : action;
+    const key = info.actKey || (params && params.level !== undefined ? action + ":" + params.level : action);
     if (state.act && state.act.phase === "sending") return;   // double tap
     // A stop never waits for an earlier command's confirmation.
     if (state.cmdTimer && !stopping) { toast("Another command is still in progress."); return; }
@@ -1353,12 +1398,13 @@
 
   // Horn and flash: once started here, the same tile sends the matching stop command.
   // The car does not report either state, so this follows the commands sent, not a reading.
-  const SIGNAL_RE = /^(horn|flash)_(on|off)$/;
+  const SIGNAL_RE = /^(horn|flash|sterilisation)_(on|off)$/;
   function setSignal(name, on) {
     const m = SIGNAL_RE.exec(name);
     if (!m) return;
     state.signal[m[1]] = on;
     renderQuick();
+    if (state.status) renderModeTiles(state.status.climate);
   }
   function signalTile(iconName, label, text, onAction, reason) {
     const started = state.signal[SIGNAL_RE.exec(onAction)[1]] === true;
@@ -1439,8 +1485,7 @@
     const box = $("climate-more-buttons");
     box.replaceChildren();
     const reasons = [];
-    [["sterilisation_on", "Start sterilisation"], ["sterilisation_off", "Stop sterilisation"],
-     ["ventilate_on", "Ventilate cabin"], ["ventilate_off", "Stop ventilating"]]
+    [["ventilate_on", "Ventilate cabin"], ["ventilate_off", "Stop ventilating"]]
       .forEach(([a, t, p]) => { const r = cmdButton(box, a, t, p); if (r) reasons.push(r); });
     if (!box.children.length) addNote(box, reasons[0] || "No extra climate controls are listed for this car.");
   }

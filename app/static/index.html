@@ -14,8 +14,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/styles.css?v=1.4.4">
-<script src="/static/app.js?v=1.4.4" defer></script>
+<link rel="stylesheet" href="/static/styles.css?v=1.4.5">
+<script src="/static/app.js?v=1.4.5" defer></script>
 </head>
 <body>
 <!-- Icon sprite: one set of stroke icons, referenced with <use>. -->
@@ -395,11 +395,12 @@
                 <button id="ac-toggle" class="ac-btn" type="button" disabled><svg class="ico" aria-hidden="true"><use href="#i-snow"/></svg><span id="ac-label">A/C</span></button>
               </div>
               <div class="mode-tiles">
-                <div id="mt-recirc" class="mt"><svg class="ico" aria-hidden="true"><use href="#i-recirc"/></svg><span>Recirculate</span><small>—</small></div>
-                <div id="mt-auto" class="mt"><svg class="ico" aria-hidden="true"><use href="#i-fan"/></svg><span>Auto</span><small>—</small></div>
-                <div id="mt-front" class="mt off"><svg class="ico" aria-hidden="true"><use href="#i-defrost"/></svg><span>Front Defog</span><small>Not reported</small></div>
-                <div id="mt-rear" class="mt off"><svg class="ico" aria-hidden="true"><use href="#i-reardefrost"/></svg><span>Rear Defog</span><small>Not reported</small></div>
-                <div id="mt-cool" class="mt off"><svg class="ico" aria-hidden="true"><use href="#i-snow"/></svg><span>Max Cool</span><small>Not reported</small></div>
+                <button type="button" disabled id="mt-recirc" class="mt"><svg class="ico" aria-hidden="true"><use href="#i-recirc"/></svg><span>Recirculate</span><small>—</small></button>
+                <button type="button" disabled id="mt-auto" class="mt"><svg class="ico" aria-hidden="true"><use href="#i-fan"/></svg><span>Auto</span><small>—</small></button>
+                <button type="button" disabled id="mt-sterile" class="mt"><svg class="ico" aria-hidden="true"><use href="#i-leaf"/></svg><span>Sterilise</span><small>—</small></button>
+                <div id="mt-front" class="mt off"><svg class="ico" aria-hidden="true"><use href="#i-defrost"/></svg><span>Front Defog</span><small>No remote command</small></div>
+                <div id="mt-rear" class="mt off"><svg class="ico" aria-hidden="true"><use href="#i-reardefrost"/></svg><span>Rear Defog</span><small>No remote command</small></div>
+                <div id="mt-cool" class="mt off"><svg class="ico" aria-hidden="true"><use href="#i-snow"/></svg><span>Max Cool</span><small>No remote command</small></div>
               </div>
               <div class="climate-extra">
                 <dl class="inline-stats">

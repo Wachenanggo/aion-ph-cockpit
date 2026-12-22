@@ -122,3 +122,9 @@ _Last updated: 2026-12-21_
 
 - The temperature − / + had a fan icon between them. It is now labelled Temperature, and fan speed has its own
   − / + (within the speeds the car lists) in place of the drop-down. Values are sent only by the buttons below.
+
+## 2026-12-22 — v1.4.5 climate tiles are buttons
+
+- Recirculate (fresh air / recirculate, only while the A/C runs), Auto and Sterilise can be pressed, each through the
+  normal confirmation. Sterilise moved out of More climate controls. Defog and Max Cool have no command.
+- Confirmed by the owner's car in the server log: horn_off, flash_on/off, climate_on/off, charge_now (code 0).

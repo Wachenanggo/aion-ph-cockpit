@@ -690,6 +690,24 @@ details.more[open] > summary::before, .registry details[open] summary::before { 
 #auth-banner { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 #auth-banner.hidden { display: none; }
 
+/* ---------- button activity: press, sending / waiting, confirmed, refused ---------- */
+[data-act] { position: relative; overflow: hidden; }
+[data-act]:not(:disabled):active { transform: scale(.96); }
+[data-act].act-sending, [data-act].act-waiting { border-color: var(--cyan); }
+[data-act].act-sending::after, [data-act].act-waiting::after { content: ""; position: absolute; left: 0; bottom: 0;
+  width: 40%; height: 3px; border-radius: 3px; background: var(--cyan); animation: act-slide 1.1s ease-in-out infinite; }
+.ac-btn.on[data-act]::after { background: var(--cyan-ink); }
+[data-act].act-done { border-color: var(--ok); background: var(--ok-wash); color: var(--ok); }
+[data-act].act-failed { border-color: var(--bad); background: var(--bad-wash); color: var(--bad); animation: act-shake .35s; }
+.acc.started .ico { animation: act-pulse 1s ease-in-out infinite; }
+@keyframes act-slide { from { transform: translateX(-100%); } to { transform: translateX(250%); } }
+@keyframes act-shake { 25% { transform: translateX(-4px); } 75% { transform: translateX(4px); } }
+@keyframes act-pulse { 50% { opacity: .35; transform: scale(1.15); } }
+@media (prefers-reduced-motion: reduce) {
+  [data-act], [data-act]::after, .acc.started .ico { animation: none !important; }
+  [data-act].act-sending::after, [data-act].act-waiting::after { width: 100%; }
+}
+
 /* ---------- responsive ---------- */
 @media (max-width: 1360px) {
   #vehicle-overview, #charging, #climate, #air { grid-column: span 6; }

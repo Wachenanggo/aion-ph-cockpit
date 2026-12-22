@@ -206,3 +206,10 @@ def test_ended_gac_session_is_not_shown_as_no_alerts():
     assert 'a.state === "session_expired"' in expired and "return;" in expired
     assert "No alerts" not in expired
     assert 'id="btn-auth-signin"' in HTML and 'id="btn-auth-retry"' in HTML
+
+
+def test_button_shows_confirmed_only_on_the_vehicles_success():
+    # "done" is passed to setAct in one place only, and that place checks the vehicle's answer.
+    assert len(re.findall(r'setAct\([^;]*"done"', JS)) == 1
+    assert 'setAct(state.act.key, r.state === "succeeded" ? "done"' in JS
+    assert "prefers-reduced-motion" in (STATIC / "styles.css").read_text()

@@ -115,3 +115,5 @@ _Last updated: 2026-12-21_
 - Sent, refused and failed commands also show in the toast, visible from any scroll position.
 - Command answers are checked automatically: accepted / succeeded / failed with GAC's result code is printed in the
   terminal panel and written to the server log (`command <name> result: ...`; no VIN or account data).
+- Button activity: sending / waiting (moving bar), confirmed by the vehicle (green), refused (red shake), and a pulse
+  on Horn / Flash while started. "Confirmed" appears only on the vehicle's own success answer.

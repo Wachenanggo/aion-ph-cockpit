@@ -23,6 +23,7 @@
   const state = {
     csrf: null, session: null, status: null, caps: null, diag: null, vehicle: null, alerts: null, raw: null,
     features: null,
+    act: null, actTimer: null,   // the button whose command is in flight, and its phase
     signal: {}, cmdSeq: 0,   // horn/flash started from this page; newest command wins
     temp: 24.0, tempTouched: false, tempRange: [18, 32],
     timer: null, clock: null, busy: false, cmdTimer: null, cmdBoxTimer: null,
@@ -421,6 +422,7 @@
    * ================================================================== */
   async function enterDashboard(vehicle) {
     state.signal = {};
+    setAct(null, null);
     clearTimeout(state.cmdTimer); state.cmdTimer = null; state.cmdSeq += 1;
     state.vehicle = vehicle || state.vehicle;
     const model = (state.vehicle && state.vehicle.model) || "Your AION";
@@ -806,6 +808,7 @@
     const small = document.createElement("small");
     small.textContent = text === null ? "Unavailable" : text;
     el.append(icon(iconName), name, small);
+    if (usable) markAct(el, ...actPair(action));
     return el;
   }
 
@@ -1011,6 +1014,7 @@
       state.temp = Math.min(state.tempRange[1], state.temp + 0.5);
       $("temp-value").textContent = state.temp.toFixed(1) + " °C";
     });
+    markAct($("ac-toggle"), "climate_on", "climate_off");
     $("ac-toggle").addEventListener("click", () => {
       const on = state.status && state.status.climate.ac_on === true;
       const action = on ? "climate_off" : "climate_on";
@@ -1090,6 +1094,7 @@
     b.type = "button";
     b.textContent = text;
     if (info.confirm) b.classList.add("consequential");
+    markAct(b, action);
     b.addEventListener("click", () => sendCommand(action, info, extraParams ? extraParams() : undefined));
     container.appendChild(b);
     return null;
@@ -1153,26 +1158,55 @@
     });
   }
 
+  // Button activity: sending -> waiting (car has not answered) -> done | failed, then back to normal.
+  // Phases follow real answers only: "done" needs the vehicle's own confirmation. Kept in state because
+  // tiles are rebuilt on every refresh.
+  const ACT_PHASES = ["sending", "waiting", "done", "failed"];
+  function paintAct(el) {
+    const phase = state.act && el.dataset.act.split(" ").includes(state.act.key) ? state.act.phase : null;
+    ACT_PHASES.forEach((p) => el.classList.toggle("act-" + p, p === phase));
+    if (phase === "sending" || phase === "waiting") el.setAttribute("aria-busy", "true");
+    else el.removeAttribute("aria-busy");
+  }
+  function markAct(el, ...keys) { el.dataset.act = keys.join(" "); paintAct(el); }
+  function setAct(key, phase) {
+    clearTimeout(state.actTimer);
+    state.act = phase ? { key, phase } : null;
+    document.querySelectorAll("[data-act]").forEach(paintAct);
+    if (phase === "done" || phase === "failed") state.actTimer = setTimeout(() => setAct(null, null), 3000);
+  }
+  // A tile shows both directions of its command (open/close, on/off).
+  function actPair(action) {
+    const m = /^(.*)_(on|off|open|close)$/.exec(action);
+    if (!m) return [action];
+    return m[2] === "on" || m[2] === "off" ? [m[1] + "_on", m[1] + "_off"] : [m[1] + "_open", m[1] + "_close"];
+  }
+
   // Every command's answer is printed in the terminal panel by itself: sent, then the vehicle's result.
   function logCommand(label, text, cls) { line("command · " + label + ": " + text, cls); }
 
   async function sendCommand(action, info, params) {
     const signal = SIGNAL_RE.exec(action);
     const stopping = signal !== null && signal[2] === "off";
+    const key = params && params.level !== undefined ? action + ":" + params.level : action;
+    if (state.act && state.act.phase === "sending") return;   // double tap
     // A stop never waits for an earlier command's confirmation.
     if (state.cmdTimer && !stopping) { toast("Another command is still in progress."); return; }
     if (info.confirm) { const ok = await confirmDialog(info, params); if (!ok) return; }
     cmdBox(info.label + ": sending to GAC…");
+    setAct(key, "sending");
     try {
       const r = await api("/api/vehicle/commands", { method: "POST", body: { action, params, confirmed: info.confirm ? true : false } });
       cmdBox(info.label + ": " + r.message);
       toast(info.label + ": sent. Waiting for the vehicle.", true);
       logCommand(info.label, "accepted by GAC, waiting for the vehicle");
       clearTimeout(state.cmdTimer); state.cmdTimer = null; state.cmdSeq += 1;
+      setAct(key, r.can_poll ? "waiting" : null);
       setSignal(action, !stopping);
       if (r.can_poll) pollCommand(r.command_id, info.label, 0, action, state.cmdSeq);
       else setTimeout(() => refresh(true), 8000);
     } catch (e) {
+      setAct(key, "failed");
       cmdBox(info.label + ": " + e.message);
       logCommand(info.label, "not sent · " + e.message + (e.code ? " (" + e.code + ")" : ""), "err");
       toast(info.label + ": " + e.message);   // the status box is at the top of the page, often out of view
@@ -1190,6 +1224,7 @@
           if (n < 15) { pollCommand(id, label, n + 1, action, seq); return; }
         }
         state.cmdTimer = null;
+        if (state.act) setAct(state.act.key, r.state === "succeeded" ? "done" : r.state === "failed" ? "failed" : null);
         cmdBox(label + ": " + (r.detail || r.state));
         logCommand(label, r.state + (r.code ? " · code " + r.code : "") + (r.detail ? " · " + r.detail : ""),
           r.state === "succeeded" ? "ok" : "err");
@@ -1200,6 +1235,7 @@
         state.cmdBoxTimer = setTimeout(() => cmdBox(""), 15000);
       } catch (e) {
         if (seq !== state.cmdSeq) return;
+        setAct(null, null);   // the result is unknown, not a refusal
         state.cmdTimer = null;
         cmdBox(label + ": " + e.message);
         logCommand(label, "result check failed · " + e.message, "err");
@@ -1311,8 +1347,10 @@
   }
   function signalTile(iconName, label, text, onAction, reason) {
     const started = state.signal[SIGNAL_RE.exec(onAction)[1]] === true;
-    return started ? accTile(iconName, label, "Tap to stop", "warn", onAction.replace("_on", "_off"), reason)
-      : accTile(iconName, label, text, null, onAction, reason);
+    if (!started) return accTile(iconName, label, text, null, onAction, reason);
+    const tile = accTile(iconName, label, "Tap to stop", "warn", onAction.replace("_on", "_off"), reason);
+    tile.classList.add("started");
+    return tile;
   }
 
   function renderQuick() {
@@ -1356,6 +1394,7 @@
         const b = el("button", null, lv === 0 ? "Off" : String(lv));
         b.type = "button";
         b.setAttribute("aria-pressed", String(level === lv));
+        markAct(b, name + ":" + lv);
         b.addEventListener("click", () => sendCommand(name, info, { level: lv }));
         seg.append(b);
       });

@@ -14,8 +14,8 @@
 <link rel="manifest" href="/manifest.webmanifest">
 <link rel="icon" href="/static/icons/icon-192.png" type="image/png">
 <link rel="apple-touch-icon" href="/apple-touch-icon.png">
-<link rel="stylesheet" href="/static/styles.css?v=1.4.3">
-<script src="/static/app.js?v=1.4.3" defer></script>
+<link rel="stylesheet" href="/static/styles.css?v=1.4.4">
+<script src="/static/app.js?v=1.4.4" defer></script>
 </head>
 <body>
 <!-- Icon sprite: one set of stroke icons, referenced with <use>. -->
@@ -380,10 +380,17 @@
               </header>
               <div class="climate-main">
                 <div class="temp-read"><output id="temp-value" aria-live="polite">24.0 °C</output><small>Target temp</small></div>
-                <div class="temp-ctl" id="climate-controls">
+                <div class="steppers">
+                <div class="temp-ctl" id="climate-controls" role="group" aria-label="Target temperature">
                   <button class="round" id="temp-down" type="button" aria-label="Lower target temperature by half a degree">−</button>
-                  <span class="mode"><svg class="ico" aria-hidden="true"><use href="#i-fan"/></svg><b id="cl-mode">Auto</b></span>
+                  <span class="mode"><svg class="ico" aria-hidden="true"><use href="#i-thermo"/></svg><b>Temperature</b></span>
                   <button class="round" id="temp-up" type="button" aria-label="Raise target temperature by half a degree">+</button>
+                </div>
+                <div class="temp-ctl hidden" id="fan-ctl" role="group" aria-label="Fan speed">
+                  <button class="round" id="fan-down" type="button" aria-label="Lower fan speed">−</button>
+                  <span class="mode"><svg class="ico" aria-hidden="true"><use href="#i-fan"/></svg><b>Fan speed <output id="fan-value" aria-live="polite">—</output></b></span>
+                  <button class="round" id="fan-up" type="button" aria-label="Raise fan speed">+</button>
+                </div>
                 </div>
                 <button id="ac-toggle" class="ac-btn" type="button" disabled><svg class="ico" aria-hidden="true"><use href="#i-snow"/></svg><span id="ac-label">A/C</span></button>
               </div>
@@ -410,11 +417,9 @@
                       <option value="30">30 min</option>
                     </select>
                   </label>
-                  <label for="fan-speed" id="fan-label">Fan speed
-                    <select id="fan-speed"></select>
-                  </label>
                 </div>
                 <div class="action-grid" id="climate-buttons"></div>
+                <p class="micro wide-note" id="climate-hint">− and + only choose the values. Apply temperature sends the temperature to a running A/C; Start manually sends temperature and fan speed.</p>
               </div>
               <details class="more" id="climate-more">
                 <summary>More climate controls (used by Start manually)</summary>

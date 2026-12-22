@@ -117,3 +117,8 @@ _Last updated: 2026-12-21_
   terminal panel and written to the server log (`command <name> result: ...`; no VIN or account data).
 - Button activity: sending / waiting (moving bar), confirmed by the vehicle (green), refused (red shake), and a pulse
   on Horn / Flash while started. "Confirmed" appears only on the vehicle's own success answer.
+
+## 2026-12-22 — v1.4.4 separate temperature and fan steppers
+
+- The temperature − / + had a fan icon between them. It is now labelled Temperature, and fan speed has its own
+  − / + (within the speeds the car lists) in place of the drop-down. Values are sent only by the buttons below.

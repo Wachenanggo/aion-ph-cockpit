@@ -25,7 +25,7 @@
     features: null,
     act: null, actTimer: null,   // the button whose command is in flight, and its phase
     signal: {}, cmdSeq: 0,   // horn/flash started from this page; newest command wins
-    temp: 24.0, tempTouched: false, tempRange: [18, 32],
+    temp: 24.0, tempTouched: false, tempRange: [18, 32], fan: null, fanTouched: false,
     timer: null, clock: null, busy: false, cmdTimer: null, cmdBoxTimer: null,
     chartMetric: "range_km", revealCoords: false, wired: false, booted: false,
   };
@@ -218,7 +218,7 @@
    * ================================================================== */
   // The release this script belongs to. If the server runs a newer one, this page is a leftover
   // copy: load the current page once. The ?r= marker stops a loop if the reload still lands here.
-  const APP_VERSION = "1.4.3";
+  const APP_VERSION = "1.4.4";
   function reloadIfOutdated(serverVersion) {
     const params = new URLSearchParams(window.location.search);
     if (!serverVersion || serverVersion === APP_VERSION) {
@@ -421,7 +421,7 @@
    * Dashboard lifecycle
    * ================================================================== */
   async function enterDashboard(vehicle) {
-    state.signal = {};
+    state.signal = {}; state.fan = null; state.fanTouched = false;
     setAct(null, null);
     clearTimeout(state.cmdTimer); state.cmdTimer = null; state.cmdSeq += 1;
     state.vehicle = vehicle || state.vehicle;
@@ -736,6 +736,26 @@
     tile.querySelector("small").textContent = text;
   }
 
+  // The fan speed to send with Start manually: starts at the car's reported speed, then follows − / +.
+  function fanSpeeds() { return ((state.caps && state.caps.ranges) || {}).fan_speeds || []; }
+  function renderFan() {
+    const speeds = fanSpeeds();
+    const reported = state.status && state.status.climate.fan_strength;
+    if (!state.fanTouched && speeds.includes(reported)) state.fan = reported;
+    if (!speeds.includes(state.fan)) state.fan = speeds.length ? speeds[0] : null;
+    const i = speeds.indexOf(state.fan);
+    $("fan-ctl").classList.toggle("hidden", speeds.length === 0);
+    $("fan-value").textContent = state.fan === null ? "—" : String(state.fan);
+    $("fan-down").disabled = i <= 0;
+    $("fan-up").disabled = i < 0 || i === speeds.length - 1;
+  }
+  function stepFan(by) {
+    const next = fanSpeeds()[fanSpeeds().indexOf(state.fan) + by];
+    if (next === undefined) return;
+    state.fan = next; state.fanTouched = true;
+    renderFan();
+  }
+
   function renderClimate(st) {
     const cl = st.climate;
     const supported = cl.supported !== "unsupported";
@@ -747,7 +767,7 @@
     put($("cl-fan"), num(cl.fan_strength));
     if (cl.target_temp_c !== null && cl.target_temp_c !== undefined && !state.tempTouched) state.temp = cl.target_temp_c;
     $("temp-value").textContent = state.temp.toFixed(1) + " °C";
-    $("cl-mode").textContent = cl.auto === true ? "Auto" : cl.auto === false ? "Manual" : "Mode —";
+    renderFan();
     modeTile("mt-recirc", cl.recirculation === "recirculate" ? "On" : cl.recirculation === "fresh" ? "Fresh air" : "Not reported",
       cl.recirculation === "recirculate");
     modeTile("mt-auto", yn(cl.auto, "On", "Off") || "Not reported", cl.auto);
@@ -1004,6 +1024,8 @@
     document.addEventListener("click", (ev) => { if (!sheet.contains(ev.target)) closeSheet(); });
     document.addEventListener("keydown", (ev) => { if (ev.key === "Escape") closeSheet(); });
 
+    $("fan-down").addEventListener("click", () => stepFan(-1));
+    $("fan-up").addEventListener("click", () => stepFan(1));
     $("temp-down").addEventListener("click", () => {
       state.tempTouched = true;
       state.temp = Math.max(state.tempRange[0], state.temp - 0.5);
@@ -1102,8 +1124,7 @@
   // Manual start: fan speed from the main picker; airflow, air source and compressor from More climate controls.
   function manualParams() {
     const p = climateParams();
-    const speeds = ((state.caps && state.caps.ranges) || {}).fan_speeds || [];
-    if (speeds.length) p.fan_speed = parseInt($("fan-speed").value, 10);
+    if (state.fan !== null) p.fan_speed = state.fan;
     if ($("airflow-mode").value) p.blowing_mode = parseInt($("airflow-mode").value, 10);
     if ($("circulation-mode").value) p.cycling_mode = parseInt($("circulation-mode").value, 10);
     p.compressor = $("compressor-on").checked;
@@ -1118,17 +1139,11 @@
     climate.replaceChildren();
     body.replaceChildren();
     const ranges = (state.caps && state.caps.ranges) || {};
-    const speeds = ranges.fan_speeds || [];
     const reasons = [];
     [["climate_temperature", "Apply temperature", () => ({ temperature: state.temp })],
      ["climate_manual", "Start manually", manualParams]]
       .forEach(([a, t, p]) => { const r = cmdButton(climate, a, t, p); if (r) reasons.push(r); });
-    $("fan-speed").replaceChildren(...speeds.map((s) => {
-      const o = document.createElement("option");
-      o.value = String(s); o.textContent = String(s);
-      return o;
-    }));
-    $("fan-label").classList.toggle("hidden", speeds.length === 0);
+    renderFan();
     if (!climate.children.length) addNote(climate, reasons[0] || "Remote climate is not available for this vehicle.");
     state.tempRange = ranges.ac_temperature_range || [18, 32];
     if (state.status) { renderClimate(state.status); renderAccess(state.status); }

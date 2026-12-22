@@ -213,3 +213,12 @@ def test_button_shows_confirmed_only_on_the_vehicles_success():
     assert len(re.findall(r'setAct\([^;]*"done"', JS)) == 1
     assert 'setAct(state.act.key, r.state === "succeeded" ? "done"' in JS
     assert "prefers-reduced-motion" in (STATIC / "styles.css").read_text()
+
+
+def test_temperature_and_fan_have_their_own_labelled_steppers():
+    temp = HTML[HTML.index('id="temp-down"'):HTML.index('id="temp-up"')]
+    fan = HTML[HTML.index('id="fan-down"'):HTML.index('id="fan-up"')]
+    assert "#i-thermo" in temp and "Temperature" in temp and "#i-fan" not in temp
+    assert "#i-fan" in fan and "Fan speed" in fan
+    step = JS[JS.index("function stepFan"):JS.index("function renderClimate(")]
+    assert "sendCommand" not in step

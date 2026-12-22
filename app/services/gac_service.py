@@ -7,6 +7,7 @@ process-wide request budget.
 from __future__ import annotations
 
 import logging
+import re
 import secrets
 import time
 from collections.abc import Callable
@@ -373,20 +374,25 @@ class GacService:
         tracked = s.commands.get(cid) if isinstance(cid, str) else None
         if tracked is None:
             raise AppError(404, "command_not_found", "Command not found.")
-        out = {"command_id": cid, "action": tracked.name, "state": tracked.state, "detail": tracked.detail}
+        out = {"command_id": cid, "action": tracked.name, "state": tracked.state, "detail": tracked.detail,
+               "code": tracked.code}
         if tracked.state in {"succeeded", "failed", "unknown"}:
             return out
         if tracked.gac_session_id is None:
             tracked.state, tracked.detail = "unknown", "GAC gave no result id. Refresh the status to check."
+            _LOGGER.info("command %s result: unknown (no result id)", tracked.name)
             return dict(out, state=tracked.state, detail=tracked.detail)
         if time.time() - tracked.started > COMMAND_RESULT_TIMEOUT:
             tracked.state, tracked.detail = "unknown", "No result from the vehicle yet. Refresh the status to check."
+            _LOGGER.info("command %s result: unknown (no answer in time, last code %s)", tracked.name, tracked.code)
             return dict(out, state=tracked.state, detail=tracked.detail)
         try:
             result = await s.client.poll_command_result(tracked.vin, tracked.gac_session_id)
         except (GacError, aiohttp.ClientError, TimeoutError) as err:
             app_err = self._fail(s, err, "command result")
             return dict(out, state=tracked.state, detail=app_err.message, retry_after=app_err.retry_after)
+        if result is not None and re.fullmatch(r"[A-Za-z0-9._-]{1,24}", str(result.code or "")):
+            tracked.code = str(result.code)
         if result is None:
             tracked.state = "executing"
         elif result.ok is True:
@@ -402,7 +408,10 @@ class GacService:
             tracked.state, tracked.detail = "failed", f"Failed: {why}."
         else:
             tracked.state = "executing"
-        return dict(out, state=tracked.state, detail=tracked.detail)
+        if tracked.state in {"succeeded", "failed"}:
+            _LOGGER.info("command %s result: %s (code %s, %.0f s) %s", tracked.name, tracked.state, tracked.code,
+                         time.time() - tracked.started, tracked.detail if tracked.state == "failed" else "")
+        return dict(out, state=tracked.state, detail=tracked.detail, code=tracked.code)
 
     # ---- diagnostics -----------------------------------------------------
     def diagnostics(self, s: AppSession) -> dict[str, Any]:

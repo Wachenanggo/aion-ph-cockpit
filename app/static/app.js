@@ -1153,6 +1153,9 @@
     });
   }
 
+  // Every command's answer is printed in the terminal panel by itself: sent, then the vehicle's result.
+  function logCommand(label, text, cls) { line("command · " + label + ": " + text, cls); }
+
   async function sendCommand(action, info, params) {
     const signal = SIGNAL_RE.exec(action);
     const stopping = signal !== null && signal[2] === "off";
@@ -1164,12 +1167,14 @@
       const r = await api("/api/vehicle/commands", { method: "POST", body: { action, params, confirmed: info.confirm ? true : false } });
       cmdBox(info.label + ": " + r.message);
       toast(info.label + ": sent. Waiting for the vehicle.", true);
+      logCommand(info.label, "accepted by GAC, waiting for the vehicle");
       clearTimeout(state.cmdTimer); state.cmdTimer = null; state.cmdSeq += 1;
       setSignal(action, !stopping);
       if (r.can_poll) pollCommand(r.command_id, info.label, 0, action, state.cmdSeq);
       else setTimeout(() => refresh(true), 8000);
     } catch (e) {
       cmdBox(info.label + ": " + e.message);
+      logCommand(info.label, "not sent · " + e.message + (e.code ? " (" + e.code + ")" : ""), "err");
       toast(info.label + ": " + e.message);   // the status box is at the top of the page, often out of view
       state.cmdBoxTimer = setTimeout(() => cmdBox(""), 10000);
     }
@@ -1186,6 +1191,8 @@
         }
         state.cmdTimer = null;
         cmdBox(label + ": " + (r.detail || r.state));
+        logCommand(label, r.state + (r.code ? " · code " + r.code : "") + (r.detail ? " · " + r.detail : ""),
+          r.state === "succeeded" ? "ok" : "err");
         if (r.state === "succeeded") toast(label + " confirmed by the vehicle.", true);
         else toast(label + ": " + (r.detail || r.state));
         if (r.state === "failed") setSignal(action, action.endsWith("_off"));   // it did not take effect
@@ -1195,6 +1202,7 @@
         if (seq !== state.cmdSeq) return;
         state.cmdTimer = null;
         cmdBox(label + ": " + e.message);
+        logCommand(label, "result check failed · " + e.message, "err");
         toast(label + ": " + e.message);
       }
     }, 6000);   // at most ~10 polls a minute, inside GAC's request budget

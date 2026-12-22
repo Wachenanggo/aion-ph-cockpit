@@ -113,3 +113,5 @@ _Last updated: 2026-12-21_
 - The app's own limit was 10 commands per 10 minutes and refused every button after that (seen live, HTTP 429).
   It is now 60 per 10 minutes; the library's budget towards GAC (6 a minute, 60 an hour) is unchanged.
 - Sent, refused and failed commands also show in the toast, visible from any scroll position.
+- Command answers are checked automatically: accepted / succeeded / failed with GAC's result code is printed in the
+  terminal panel and written to the server log (`command <name> result: ...`; no VIN or account data).

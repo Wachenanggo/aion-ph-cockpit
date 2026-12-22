@@ -46,6 +46,7 @@ class TrackedCommand:
     started: float = field(default_factory=time.time)
     state: str = "accepted"   # accepted | executing | succeeded | failed | unknown
     detail: str | None = None
+    code: str | None = None   # GAC's result code for the vehicle's answer
 
 
 @dataclass

@@ -236,3 +236,16 @@ def test_more_than_ten_commands_and_stops_are_not_refused(browser):
         assert r.status_code == 200, (i, r.text)
     calls = [c[0] for c in FakeClient.instances[-1].calls]
     assert calls.count("flash-on") == 12 and calls.count("flash-off") == 12
+
+
+def test_command_answer_carries_the_code_and_is_logged(browser, caplog):
+    from app._vendor.gac_connect.push import PushResult
+    browser.sign_in()
+    caplog.set_level("INFO", logger="app.services.gac_service")
+    FakeClient.instances[-1].poll_result = PushResult(False, "15030", None, {}, reason="a door is open")
+    cid = _send(browser, "horn_on").json()["command_id"]
+    body = browser.get(f"/api/vehicle/commands/{cid}").json()
+    assert body["state"] == "failed" and body["code"] == "15030"
+    assert "command horn_on result: failed (code 15030" in caplog.text
+    assert FakeClient.instances[-1].calls[-1][1] not in caplog.text          # never the VIN
+    assert browser.get(f"/api/vehicle/commands/{cid}").json()["code"] == "15030"
